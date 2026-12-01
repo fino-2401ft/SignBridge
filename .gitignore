@@ -58,3 +58,6 @@ env/
 venv/
 ENV/
 *.egg-info/
+
+# Compiled frontend test artifacts
+frontend/.test-dist/

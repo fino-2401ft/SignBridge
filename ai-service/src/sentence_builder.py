@@ -139,7 +139,10 @@ def _parse_with_nltk(tokens: list[str]) -> list[str] | None:
     if not tokens:
         return None
     lower = [t.lower() for t in tokens]
-    trees = list(_get_parser().parse(lower))
+    try:
+        trees = list(_get_parser().parse(lower))
+    except ValueError:
+        return None
     if not trees:
         return None
     # Ưu tiên cây phủ hết token (tránh parse thừa / thiếu)
