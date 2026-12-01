@@ -78,7 +78,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install lightweight NLP test dependency
-        run: pip install --no-cache-dir nltk>=3.8.1
+        run: pip install --no-cache-dir "nltk>=3.8.1"
 
       - name: Compile-check Python modules
         run: python -m compileall -q src
