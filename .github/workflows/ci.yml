@@ -14,7 +14,7 @@ on:
 
 jobs:
   frontend-checks:
-    name: Frontend Typecheck
+    name: Frontend Typecheck & Tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,6 +35,9 @@ jobs:
 
       - name: Run TypeScript typecheck
         run: npm run typecheck
+
+      - name: Run frontend unit tests
+        run: npm test
 
   backend-checks:
     name: Backend Functions Build
@@ -60,7 +63,7 @@ jobs:
         run: npm run build
 
   ai-service-checks:
-    name: AI Service Syntax Check
+    name: AI Service Syntax & Unit Tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -74,5 +77,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install lightweight NLP test dependency
+        run: pip install --no-cache-dir nltk>=3.8.1
+
       - name: Compile-check Python modules
         run: python -m compileall -q src
+
+      - name: Run AI sentence builder unit tests
+        run: python -m unittest discover -s tests -v
