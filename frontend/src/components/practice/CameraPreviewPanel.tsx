@@ -7,22 +7,62 @@ import { colors, touchMin } from "../../utils/theme";
 import { AccuracyGauge } from "./AccuracyGauge";
 import { LandmarkOverlay } from "./LandmarkOverlay";
 
+export type HudLocale = "en" | "vi";
+
 interface CameraPreviewPanelProps {
   score: number;
   handState: HandDetectionState;
   lightingWarning: boolean;
+  outOfBounds?: boolean;
+  locale?: HudLocale;
 }
 
-function handStateLabel(state: HandDetectionState): string {
+const HUD_COPY: Record<
+  HudLocale,
+  {
+    detected: string;
+    partial: string;
+    multiple: string;
+    notDetected: string;
+    lowLight: string;
+    outOfBounds: string;
+    partialHint: string;
+    placeHand: string;
+  }
+> = {
+  en: {
+    detected: "Hand detected",
+    partial: "Partial hand visible",
+    multiple: "Multiple hands — using dominant",
+    notDetected: "Hand not detected",
+    lowLight: "Improve lighting for better recognition",
+    outOfBounds: "Keep your hand inside the safe zone",
+    partialHint: "Show your full hand clearly inside the guide",
+    placeHand: "Place your hand in the frame",
+  },
+  vi: {
+    detected: "Đã nhận diện bàn tay",
+    partial: "Chưa thấy đủ bàn tay",
+    multiple: "Nhiều bàn tay — ưu tiên tay chính",
+    notDetected: "Chưa phát hiện bàn tay",
+    lowLight: "Tăng ánh sáng để nhận diện chính xác hơn",
+    outOfBounds: "Giữ bàn tay nằm trong khung an toàn",
+    partialHint: "Đưa toàn bộ bàn tay vào rõ trong khung",
+    placeHand: "Đưa bàn tay vào giữa khung hình",
+  },
+};
+
+function handStateLabel(state: HandDetectionState, locale: HudLocale): string {
+  const copy = HUD_COPY[locale];
   switch (state) {
     case "detected":
-      return "Hand detected";
+      return copy.detected;
     case "partial":
-      return "Partial hand visible";
+      return copy.partial;
     case "multiple":
-      return "Multiple hands — using dominant";
+      return copy.multiple;
     default:
-      return "Hand not detected";
+      return copy.notDetected;
   }
 }
 
@@ -30,8 +70,11 @@ export function CameraPreviewPanel({
   score,
   handState,
   lightingWarning,
+  outOfBounds = false,
+  locale = "en",
 }: CameraPreviewPanelProps): JSX.Element {
   const [permission, requestPermission] = useCameraPermissions();
+  const copy = HUD_COPY[locale];
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) {
@@ -75,26 +118,45 @@ export function CameraPreviewPanel({
     );
   }
 
+  const framingHint = outOfBounds
+    ? copy.outOfBounds
+    : handState === "partial"
+      ? copy.partialHint
+      : null;
+
   return (
     <View style={styles.panel}>
       <CameraView style={styles.camera} facing="front" mirror />
-      <LandmarkOverlay handState={handState} score={score} />
+      <LandmarkOverlay
+        handState={handState}
+        score={score}
+        outOfBounds={outOfBounds}
+      />
 
       <View style={styles.hudTop}>
-        <Text style={styles.hudLabel}>{handStateLabel(handState)}</Text>
+        <Text style={styles.hudLabel}>{handStateLabel(handState, locale)}</Text>
       </View>
 
       {lightingWarning ? (
         <View style={styles.warnBanner}>
-          <Text style={styles.warnText}>
-            Improve lighting for better recognition
-          </Text>
+          <Text style={styles.warnText}>{copy.lowLight}</Text>
+        </View>
+      ) : null}
+
+      {framingHint ? (
+        <View
+          style={[
+            styles.framingBanner,
+            lightingWarning ? styles.framingBannerOffset : null,
+          ]}
+        >
+          <Text style={styles.framingText}>{framingHint}</Text>
         </View>
       ) : null}
 
       {handState === "not_detected" ? (
         <View style={styles.guide}>
-          <Text style={styles.guideText}>Place your hand in the frame</Text>
+          <Text style={styles.guideText}>{copy.placeHand}</Text>
         </View>
       ) : null}
 
@@ -177,6 +239,25 @@ const styles = StyleSheet.create({
   },
   warnText: {
     color: colors.text,
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  framingBanner: {
+    position: "absolute",
+    top: 44,
+    left: 10,
+    right: 10,
+    backgroundColor: colors.errorSoft,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  framingBannerOffset: {
+    top: 84,
+  },
+  framingText: {
+    color: colors.error,
     fontSize: 12,
     fontWeight: "700",
     textAlign: "center",

@@ -10,6 +10,20 @@ export interface NormalizedLandmarks {
   wristOffset: LandmarkPoint;
 }
 
+export type SafeZoneStatus = "ok" | "partial" | "out_of_bounds";
+
+export interface SafeZoneEvaluation {
+  status: SafeZoneStatus;
+  inBounds: boolean;
+  marginRatio: {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  };
+  hintKey: "ok" | "incomplete" | "move_center";
+}
+
 /**
  * Normalizes 21 MediaPipe hand keypoints:
  * 1. Translates keypoints relative to wrist (index 0).
@@ -62,4 +76,37 @@ export function computeBoundingBox(
   }
 
   return { minX, maxX, minY, maxY };
+}
+
+/**
+ * Evaluates whether normalized [0, 1] hand landmarks stay comfortably inside
+ * the camera safe zone without clipping frame edges.
+ */
+export function evaluateHandSafeZone(
+  points: LandmarkPoint[],
+  safePadding = 0.08,
+): SafeZoneEvaluation {
+  if (points.length < 21) {
+    return {
+      status: "partial",
+      inBounds: false,
+      marginRatio: { left: 0, right: 0, top: 0, bottom: 0 },
+      hintKey: "incomplete",
+    };
+  }
+
+  const bbox = computeBoundingBox(points);
+  const left = Math.round((bbox.minX - safePadding) * 1000) / 1000;
+  const right = Math.round((1 - safePadding - bbox.maxX) * 1000) / 1000;
+  const top = Math.round((bbox.minY - safePadding) * 1000) / 1000;
+  const bottom = Math.round((1 - safePadding - bbox.maxY) * 1000) / 1000;
+
+  const inBounds = left >= 0 && right >= 0 && top >= 0 && bottom >= 0;
+
+  return {
+    status: inBounds ? "ok" : "out_of_bounds",
+    inBounds,
+    marginRatio: { left, right, top, bottom },
+    hintKey: inBounds ? "ok" : "move_center",
+  };
 }

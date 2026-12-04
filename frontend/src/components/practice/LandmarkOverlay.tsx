@@ -6,6 +6,7 @@ import { colors } from "../../utils/theme";
 interface LandmarkOverlayProps {
   handState: HandDetectionState;
   score: number;
+  outOfBounds?: boolean;
 }
 
 /** Lightweight 21-point hand skeleton stub for Practice HUD (FR-013). */
@@ -36,21 +37,31 @@ const POINTS: Array<{ left: string; top: string }> = [
 export function LandmarkOverlay({
   handState,
   score,
+  outOfBounds = false,
 }: LandmarkOverlayProps): JSX.Element | null {
   if (handState === "not_detected") {
     return null;
   }
 
-  const color =
-    score >= 85
-      ? colors.success
-      : handState === "partial"
-        ? colors.warning
+  const color = outOfBounds
+    ? colors.error
+    : handState === "partial"
+      ? colors.warning
+      : score >= 85
+        ? colors.success
         : "#06B6D4";
 
   return (
     <View pointerEvents="none" style={styles.overlay}>
-      <View style={[styles.zone, { borderColor: color }]} />
+      <View
+        style={[
+          styles.zone,
+          {
+            borderColor: color,
+            borderWidth: outOfBounds || handState === "partial" ? 3 : 2,
+          },
+        ]}
+      />
       {POINTS.map((point, index) => (
         <View
           key={`lm-${index}`}
