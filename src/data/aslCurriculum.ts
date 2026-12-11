@@ -10,93 +10,147 @@ export const AI_SUPPORTED_SIGN_IDS: ReadonlySet<string> = ISLR_LABEL_SET_LOWER;
 export const UNIT_GUIDES: Record<string, UnitGuide> = {
   vocab_1: {
     pathId: 'vocab_1',
-    unitTitleVi: 'Basic Vocabulary — Part 1',
-    goal: 'Master 10 everyday signs (food, movement, pronouns) and understand the 5 core parameters that form every ASL sign.',
+    unitTitleVi: 'Unit 1 · Everyday Essentials',
+    goal: 'Master 10 verified AI-Ready everyday signs (Hello, Please, Thank You, Yes, No, Drink, Water, Sleep, Home, Like) using the 5 ASL parameters.',
     slides: [
       {
         title: 'The 5 Parameters of Every ASL Sign',
         badge: 'ASL Foundations',
         summary: 'Every ASL sign is built from 5 distinct visual parameters. Changing even a single parameter can turn one word into a completely different sign.',
         keyPoints: [
-          { heading: '1. Handshape', detail: 'The finger configuration at the start of the sign (S-fist, C-hand, flat O, pointing G, etc.).' },
-          { heading: '2. Location', detail: 'Where the sign takes place: chest, mouth, cheek, forehead, or neutral signing space.' },
-          { heading: '3. Movement & Orientation', detail: 'Path and direction of motion (circular, double tap, forward push) plus palm facing.' },
+          { heading: '1. Handshape', detail: 'The finger configuration at the start of the sign (S-fist, C-hand, flat O, W-hand, open B, etc.).' },
+          { heading: '2. Location', detail: 'Where the sign takes place: chest, chin, lips, cheek, forehead, or neutral signing space.' },
+          { heading: '3. Movement & Orientation', detail: 'Path and direction of motion (circular circle, wrist nod, tilt, double tap) plus palm facing.' },
           { heading: '4. Non-Manual Signals (NMS)', detail: 'Eyebrow raises, head nods, and facial expressions that carry tone and grammar.' },
         ],
         aslExample: {
-          aslGloss: 'I GO HOME DRINK COFFEE',
-          vietnamese: 'I am going home to drink coffee.',
-          english: 'I am going home to drink coffee.',
+          aslGloss: 'HELLO PLEASE DRINK WATER HOME',
+          vietnamese: 'Hello, please drink water at home.',
+          english: 'Hello, please drink water at home.',
         },
       },
       {
-        title: 'Core ASL Sentence Order',
+        title: 'Polite Requests & Direct Order',
         badge: 'Core Grammar',
-        summary: 'ASL drops linking verbs and articles like "is / am / are / a / the". Signers communicate directly using Time – Topic – Comment order.',
+        summary: 'ASL drops filler words like "a", "the", and "to be". Polite markers (PLEASE, THANK YOU) frame direct everyday actions.',
         keyPoints: [
-          { heading: 'Drop Filler Words', detail: 'Instead of signing "I want a book", sign concisely: I WANT BOOK or BOOK I WANT.' },
-          { heading: 'Rhythm Separates Similar Signs', detail: 'For example, DRINK tilts a C-cup once toward the mouth, while FOOD taps the lips twice.' },
+          { heading: 'DRINK vs. WATER vs. HOME', detail: 'DRINK tilts a C-cup at the mouth; WATER taps a W-hand against the chin; HOME touches mouth corner then upper cheek.' },
+          { heading: 'YES vs. NO', detail: 'YES nods an S-fist cleanly from the wrist; NO snaps index + middle fingertips onto the thumb.' },
         ],
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'I am going to the market to buy coffee',
-      correctGlossOrder: ['I', 'GO', 'MARKET', 'BUY', 'COFFEE'],
-      hint: 'ASL omits prepositions and articles ("to", "the"): Subject (I) + Action (GO) + Place (MARKET) + Action & Object (BUY COFFEE).',
+      vietnamesePrompt: 'Hello, please like and drink water at home',
+      correctGlossOrder: ['HOME', 'HELLO', 'PLEASE', 'DRINK', 'WATER'],
+      hint: 'Set the place (HOME) or greeting (HELLO) first, add PLEASE, then action & object (DRINK WATER).',
     },
   },
 
   vocab_2: {
     pathId: 'vocab_2',
-    unitTitleVi: 'Basic Vocabulary — Part 2',
-    goal: 'Learn school, leisure, and time signs while applying ASL Time-First sentence structure.',
+    unitTitleVi: 'Unit 2 · Colors, Time & Actions',
+    goal: 'Combine primary color signs (Red, Blue, Green) with time markers and daily actions (Morning, Night, Tomorrow, Go, Book, Read, Wake).',
     slides: [
       {
-        title: 'The Time-First Rule',
+        title: 'The Time-First Rule & Initialized Colors',
         badge: 'Time Grammar',
-        summary: 'ASL does not conjugate verbs for past or future tense. Instead, all time markers go right at the beginning of the sentence to set the scene.',
+        summary: 'ASL places time markers (MORNING, NIGHT, TOMORROW) at the start of sentences, while initialized colors twist their first letter handshape.',
         keyPoints: [
-          { heading: 'The ASL Timeline', detail: 'Past signs move behind the shoulder, present signs (TODAY) stay near the body, and future signs (TOMORROW) move forward.' },
-          { heading: 'Standard ASL Order', detail: 'To sign "I will go to school tomorrow", always place TOMORROW first: TOMORROW I GO SCHOOL.' },
+          { heading: 'Time Comes First', detail: 'To sign "Tomorrow morning go read a book", start with TOMORROW MORNING, then GO READ BOOK.' },
+          { heading: 'B → BLUE, G → GREEN, Red → Lip', detail: 'BLUE and GREEN twist B and G handshapes near shoulder level; RED brushes the lower lip downward.' },
         ],
         aslExample: {
-          aslGloss: 'TOMORROW MORNING I STUDY BOOK',
-          vietnamese: 'Tomorrow morning I will study a book.',
-          english: 'Tomorrow morning I will study a book.',
+          aslGloss: 'TOMORROW MORNING GO READ BLUE BOOK',
+          vietnamese: 'Tomorrow morning I will go read the blue book.',
+          english: 'Tomorrow morning I will go read the blue book.',
         },
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'Tomorrow I am going to school',
-      correctGlossOrder: ['TOMORROW', 'I', 'GO', 'SCHOOL'],
-      hint: 'Apply the Time-First rule: place TOMORROW first, followed by I → GO → SCHOOL.',
+      vietnamesePrompt: 'Tomorrow morning go read a green book',
+      correctGlossOrder: ['TOMORROW', 'MORNING', 'GO', 'READ', 'GREEN', 'BOOK'],
+      hint: 'Apply Time-First (TOMORROW MORNING), action (GO READ), and noun + color (GREEN BOOK).',
     },
   },
 
   vocab_3: {
     pathId: 'vocab_3',
-    unitTitleVi: 'Basic Vocabulary — Part 3',
-    goal: 'Complete essential daily verbs and plural pronouns (Watch, Water, We) and build full ASL sentences.',
+    unitTitleVi: 'Unit 3 · Family & Feelings',
+    goal: 'Learn family face zones and core emotions/responses (Mom, Dad, Brother, Child, Happy, Sad, Fine, Look, Give, Who).',
     slides: [
       {
-        title: 'Directional Verbs & Plural Pronouns',
-        badge: 'Signing Space',
-        summary: 'Starting and ending points in signing space show who performs an action and who or what receives it.',
+        title: 'Gender Zones & Emotional Expression',
+        badge: 'ASL Golden Rule',
+        summary: 'Family signs divide vertically across the face, while feelings rely on authentic facial grammar (NMS).',
         keyPoints: [
-          { heading: 'Pronoun WE', detail: 'Arc the index finger from your dominant shoulder across to your non-dominant shoulder to include yourself and others.' },
-          { heading: 'Directional WATCH', detail: 'Point a V-handshape outward from your eyes toward whatever you are watching (such as MOVIE).' },
+          { heading: 'Forehead = Male, Chin = Female', detail: 'DAD and BROTHER begin at the forehead; MOM starts at the chin with an open 5-hand.' },
+          { heading: 'WH-Questions Use Furrowed Brows', detail: 'When signing WHO, slightly furrow your eyebrows toward the end of your question.' },
         ],
         aslExample: {
-          aslGloss: 'TODAY WE WATCH MOVIE',
-          vietnamese: 'Today we are watching a movie.',
-          english: 'Today we are watching a movie.',
+          aslGloss: 'MOM DAD BROTHER HAPPY',
+          vietnamese: 'Mom, Dad, and brother are happy.',
+          english: 'Mom, Dad, and brother are happy.',
         },
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'Today we are drinking water',
-      correctGlossOrder: ['TODAY', 'WE', 'DRINK', 'WATER'],
-      hint: 'Place the time marker TODAY at the start, then the pronoun WE, followed by DRINK WATER.',
+      vietnamesePrompt: 'Mom and Dad look happy',
+      correctGlossOrder: ['MOM', 'DAD', 'LOOK', 'HAPPY'],
+      hint: 'Introduce the people (MOM DAD) followed by the state (LOOK HAPPY).',
+    },
+  },
+
+  vocab_4: {
+    pathId: 'vocab_4',
+    unitTitleVi: 'Unit 4 · Verbs, Clothes & Places',
+    goal: 'Practice practical verbs, clothing, and rooms (Food, Have, Can, Find, Open, Where, Shirt, Shoe, Store, Room).',
+    slides: [
+      {
+        title: 'Topic-Comment & WH-Question Placement',
+        badge: 'Conversation Order',
+        summary: 'Place the object or location first as Topic, and place WH-question words like WHERE cleanly at the end with furrowed brows.',
+        keyPoints: [
+          { heading: 'Question at the End', detail: 'In natural ASL: "STORE WHERE?" or "SHIRT FIND WHERE?" with furrowed eyebrows.' },
+          { heading: 'Modal Verbs CAN & HAVE', detail: 'CAN dips both S-fists firmly downward; HAVE touches bent B-fingertips onto the chest.' },
+        ],
+        aslExample: {
+          aslGloss: 'STORE SHIRT SHOE CAN FIND',
+          vietnamese: 'You can find shirts and shoes at the store.',
+          english: 'You can find shirts and shoes at the store.',
+        },
+      },
+    ],
+    sentenceBuilderTask: {
+      vietnamesePrompt: 'Where is the store to find shoes?',
+      correctGlossOrder: ['STORE', 'SHOE', 'FIND', 'WHERE'],
+      hint: 'Introduce the place and item (STORE SHOE), action (FIND), and place WHERE at the end.',
+    },
+  },
+
+  vocab_5: {
+    pathId: 'vocab_5',
+    unitTitleVi: 'Unit 5 · Extra Colors & Objects',
+    goal: 'Expand vocabulary with additional colors, relatives, and home items (Yellow, White, Black, Brown, Orange, Grandma, Grandpa, Bath, Clean, Table).',
+    slides: [
+      {
+        title: 'Bouncing Family Arcs & Home Signs',
+        badge: 'Vocabulary Extension',
+        summary: 'Extend the forehead/chin gender rule to grandparents by adding two gentle forward arcs, and pair colors with everyday household items.',
+        keyPoints: [
+          { heading: 'GRANDMA & GRANDPA', detail: 'Start from MOM (chin) or DAD (forehead) and bounce outward in two small forward arcs.' },
+          { heading: 'BLACK, WHITE, BROWN & YELLOW', detail: 'Notice each color occupies its own distinct face/chest/neutral zone so signs never collide.' },
+        ],
+        aslExample: {
+          aslGloss: 'GRANDMA CLEAN WHITE TABLE',
+          vietnamese: 'Grandma cleans the white table.',
+          english: 'Grandma cleans the white table.',
+        },
+      },
+    ],
+    sentenceBuilderTask: {
+      vietnamesePrompt: 'Grandpa cleans the brown table',
+      correctGlossOrder: ['GRANDPA', 'CLEAN', 'BROWN', 'TABLE'],
+      hint: 'Subject (GRANDPA), action (CLEAN), and object description (BROWN TABLE).',
     },
   },
 
@@ -157,9 +211,9 @@ export const UNIT_GUIDES: Record<string, UnitGuide> = {
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'Hello, please help me',
-      correctGlossOrder: ['HELLO', 'PLEASE', 'HELP', 'I'],
-      hint: 'Start with the greeting (HELLO), polite marker (PLEASE), verb (HELP), and object (I).',
+      vietnamesePrompt: 'Hello, please look, thank you',
+      correctGlossOrder: ['HELLO', 'PLEASE', 'LOOK', 'THANKYOU'],
+      hint: 'Start with greeting (HELLO), polite marker (PLEASE), action (LOOK), and close politely (THANKYOU).',
     },
   },
 
@@ -177,16 +231,16 @@ export const UNIT_GUIDES: Record<string, UnitGuide> = {
           { heading: 'Head Nod / Shake', detail: 'A slight nod affirms the statement, while a small head shake conveys negation.' },
         ],
         aslExample: {
-          aslGloss: 'YOU LIKE COFFEE? (eyebrows up)',
-          vietnamese: 'Do you like coffee?',
-          english: 'Do you like coffee?',
+          aslGloss: 'YOU LIKE WATER? (eyebrows up)',
+          vietnamese: 'Do you like water?',
+          english: 'Do you like water?',
         },
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'I want to drink water',
-      correctGlossOrder: ['I', 'WANT', 'DRINK', 'WATER'],
-      hint: 'Follow Subject (I) + Verb (WANT) + Action & Object (DRINK WATER), omitting "to".',
+      vietnamesePrompt: 'Where can we look and find water?',
+      correctGlossOrder: ['WATER', 'WHERE', 'CAN', 'FIND'],
+      hint: 'Place the topic (WATER) first, WH-question (WHERE) or helper (CAN) next, followed by FIND.',
     },
   },
 
@@ -200,15 +254,15 @@ export const UNIT_GUIDES: Record<string, UnitGuide> = {
         badge: 'ASL Grammar',
         summary: 'ASL frequently introduces the place or subject first (Topic) with raised eyebrows, then comments on the action (Comment).',
         keyPoints: [
-          { heading: 'Fronting the Location', detail: 'Example: SCHOOL, I GO ("As for school, I am going") or COFFEE, I LIKE.' },
-          { heading: 'Mouth & Cheek Zone', detail: 'Daily actions like EAT, DRINK, and HOME are anchored around the mouth and cheek.' },
+          { heading: 'Fronting the Location', detail: 'Example: HOME, DRINK WATER ("At home, drink water") or TABLE, CLEAN.' },
+          { heading: 'Mouth & Cheek Zone', detail: 'Daily actions like FOOD, DRINK, and HOME are anchored around the mouth and cheek.' },
         ],
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'This morning I eat food at home',
-      correctGlossOrder: ['MORNING', 'HOME', 'I', 'EAT', 'FOOD'],
-      hint: 'Set the time (MORNING) and place (HOME) first, then follow with I EAT FOOD.',
+      vietnamesePrompt: 'At home, drink water and eat food',
+      correctGlossOrder: ['HOME', 'DRINK', 'WATER', 'FOOD'],
+      hint: 'Set the place (HOME) first as Topic, then list the actions/objects (DRINK WATER FOOD).',
     },
   },
 
@@ -222,20 +276,20 @@ export const UNIT_GUIDES: Record<string, UnitGuide> = {
         badge: 'ASL Golden Rule',
         summary: 'Most family and people signs in ASL follow a consistent spatial rule divided vertically across the face.',
         keyPoints: [
-          { heading: 'Upper Face (Forehead) = Male', detail: 'FATHER, BOY, MAN, BROTHER, and GRANDFATHER all begin at or touch the forehead.' },
-          { heading: 'Lower Face (Chin) = Female', detail: 'MOTHER, GIRL, WOMAN, SISTER, and GRANDMOTHER all begin at or touch the chin.' },
+          { heading: 'Upper Face (Forehead) = Male', detail: 'DAD, BOY, BROTHER, UNCLE, and GRANDPA all begin at or touch the forehead.' },
+          { heading: 'Lower Face (Chin) = Female', detail: 'MOM, AUNT, and GRANDMA all begin at or touch the chin.' },
         ],
         aslExample: {
-          aslGloss: 'MOTHER FATHER FRIEND I LOVE',
-          vietnamese: 'I love my mother, father, and friends.',
-          english: 'I love my mother, father, and friends.',
+          aslGloss: 'MOM DAD BROTHER LIKE',
+          vietnamese: 'I like my mom, dad, and brother.',
+          english: 'I like my mom, dad, and brother.',
         },
       },
     ],
     sentenceBuilderTask: {
-      vietnamesePrompt: 'My friend is going to watch a movie',
-      correctGlossOrder: ['I', 'FRIEND', 'GO', 'WATCH', 'MOVIE'],
-      hint: 'Introduce the person (I FRIEND) followed by the action sequence GO WATCH MOVIE.',
+      vietnamesePrompt: 'Mom, Dad, and Brother go home',
+      correctGlossOrder: ['MOM', 'DAD', 'BROTHER', 'GO', 'HOME'],
+      hint: 'List the family members (MOM DAD BROTHER) followed by the action and destination (GO HOME).',
     },
   },
 
@@ -695,6 +749,269 @@ const SIGN_GUIDES: Record<string, Partial<Sign>> = {
       handshape: 'G-handshape (index and thumb extended parallel sideways)',
       location: 'Shoulder height',
       movement: 'Twist wrist gently back and forth twice',
+    },
+  },
+  bye: {
+    parameters: {
+      handshape: 'Open flat B-hand facing the listener',
+      location: 'Shoulder height',
+      movement: 'Fold fingers downward toward your palm smoothly twice',
+      nms: 'Friendly smile and eye contact',
+    },
+    commonMistake: 'Bend at the knuckles rather than waving the whole elbow.',
+  },
+  fine: {
+    parameters: {
+      handshape: 'Open 5-hand, fingers spread gently',
+      location: 'Center of chest',
+      movement: 'Tap thumb tip cleanly onto center of chest once or twice',
+      nms: 'Relaxed nod when answering "I am fine"',
+    },
+  },
+  wake: {
+    parameters: {
+      handshape: 'Flat O / pinched index and thumb on both hands',
+      location: 'Beside the outer corners of both eyes',
+      movement: 'Pop index fingers and thumbs wide open cleanly at the same time',
+      nms: 'Alert, wide-eyed expression',
+    },
+  },
+  night: {
+    parameters: {
+      handshape: 'Non-dominant arm horizontal; dominant bent hand',
+      location: 'In front of torso',
+      movement: 'Arc bent dominant wrist downward over back of non-dominant hand',
+    },
+    commonMistake: 'Remember the sun setting over the horizon—opposite direction of MORNING.',
+  },
+  yesterday: {
+    parameters: {
+      handshape: 'A-handshape (fist with thumb up/along side)',
+      location: 'Lower cheek moving toward ear',
+      movement: 'Touch cheek with thumb tip then arc backward over shoulder',
+    },
+    commonMistake: 'Arc backward for YESTERDAY; arcing forward means TOMORROW.',
+  },
+  mom: {
+    parameters: {
+      handshape: 'Open 5-hand',
+      location: 'Chin (lower female face zone)',
+      movement: 'Tap thumb tip lightly against chin twice',
+    },
+    commonMistake: 'Keep the open hand at the chin; touching the forehead means DAD.',
+  },
+  dad: {
+    parameters: {
+      handshape: 'Open 5-hand',
+      location: 'Forehead (upper male face zone)',
+      movement: 'Tap thumb tip lightly against forehead twice',
+    },
+  },
+  brother: {
+    parameters: {
+      handshape: 'Starts with 1-index at forehead, transitions to flat L/gun hand',
+      location: 'Forehead down to neutral chest space',
+      movement: 'Touch forehead then drop dominant hand beside stationary non-dominant hand',
+    },
+  },
+  child: {
+    parameters: {
+      handshape: 'Flat palm facing down',
+      location: 'Side of torso at child-height',
+      movement: 'Pat downward gently once or twice',
+    },
+  },
+  happy: {
+    parameters: {
+      handshape: 'Open flat palm(s)',
+      location: 'Center of chest',
+      movement: 'Brush upward off the chest repeatedly in small joyful arcs',
+      nms: 'Bright smile',
+    },
+  },
+  sad: {
+    parameters: {
+      handshape: 'Both open 5-hands, palms facing face',
+      location: 'In front of face',
+      movement: 'Slide both open hands smoothly downward together',
+      nms: 'Slightly lowered head and sad brows',
+    },
+  },
+  look: {
+    parameters: {
+      handshape: 'Dominant V-handshape',
+      location: 'Just below eye level',
+      movement: 'Turn fingertips outward toward what you are looking at',
+    },
+  },
+  give: {
+    parameters: {
+      handshape: 'Flat O-handshape, palm up/inward',
+      location: 'In front of chest',
+      movement: 'Arc hand forward while opening slightly toward the recipient',
+    },
+  },
+  open: {
+    parameters: {
+      handshape: 'Two flat B-hands edge-to-edge, palms facing out/down',
+      location: 'In front of chest',
+      movement: 'Pivot both hands apart outward cleanly like opening double doors',
+    },
+  },
+  yellow: {
+    parameters: {
+      handshape: 'Y-handshape (thumb and pinky extended)',
+      location: 'Shoulder height',
+      movement: 'Twist wrist gently side to side twice',
+    },
+  },
+  white: {
+    parameters: {
+      handshape: 'Open 5-hand resting flat on chest',
+      location: 'Center of chest',
+      movement: 'Pull hand straight forward while pinching all 5 fingertips together into a flat O',
+    },
+  },
+  black: {
+    parameters: {
+      handshape: 'Index finger extended horizontally',
+      location: 'Across forehead above eyebrows',
+      movement: 'Slide index finger cleanly across forehead from center to temple',
+    },
+  },
+  shirt: {
+    parameters: {
+      handshape: 'Thumb and index pinch',
+      location: 'Near dominant shoulder/collarbone',
+      movement: 'Lightly pinch and tug shirt fabric forward twice',
+    },
+  },
+  shoe: {
+    parameters: {
+      handshape: 'Both S-fists facing downward',
+      location: 'In front of torso',
+      movement: 'Tap the inner sides of both fists together twice',
+    },
+  },
+  store: {
+    parameters: {
+      handshape: 'Both flat O-hands pointing downward',
+      location: 'In front of chest',
+      movement: 'Pivot wrists outward twice smoothly',
+    },
+  },
+  room: {
+    parameters: {
+      handshape: 'Two flat B-hands parallel',
+      location: 'In front of torso',
+      movement: 'Hold hands parallel to show two walls, then turn to frame the front and back walls',
+    },
+  },
+  have: {
+    parameters: {
+      handshape: 'Both bent B-hands (fingertips bent inward)',
+      location: 'Upper chest on both sides',
+      movement: 'Tap fingertips cleanly onto chest once',
+    },
+  },
+  can: {
+    parameters: {
+      handshape: 'Both S-fists, palms facing down',
+      location: 'In front of waist/chest',
+      movement: 'Nod both fists firmly downward together once',
+    },
+  },
+  find: {
+    parameters: {
+      handshape: 'Open hand transitioning into thumb-index pinch (F-hand)',
+      location: 'Lower front signing space',
+      movement: 'Drop hand slightly and snap thumb and index together lifting upward',
+    },
+  },
+  who: {
+    parameters: {
+      handshape: 'L-handshape with thumb resting lightly on chin',
+      location: 'Chin',
+      movement: 'Bend index finger downward twice',
+      nms: 'Furrowed eyebrows (WH-question)',
+    },
+  },
+  where: {
+    parameters: {
+      handshape: 'Index finger extended straight up',
+      location: 'Shoulder height',
+      movement: 'Wag index finger briskly side to side',
+      nms: 'Furrowed eyebrows (WH-question)',
+    },
+  },
+  bath: {
+    parameters: {
+      handshape: 'Both A-fists facing chest',
+      location: 'Center of chest',
+      movement: 'Rub fists up and down alternately in small washing strokes',
+    },
+  },
+  clean: {
+    parameters: {
+      handshape: 'Two flat open palms',
+      location: 'In front of chest',
+      movement: 'Sweep dominant palm smoothly forward from wrist to fingertips of bottom palm',
+    },
+  },
+  table: {
+    parameters: {
+      handshape: 'Both forearms horizontal, stacked vertically',
+      location: 'In front of torso',
+      movement: 'Pat dominant forearm down twice onto top of non-dominant forearm',
+    },
+  },
+  grandma: {
+    parameters: {
+      handshape: 'Open 5-hand',
+      location: 'Chin moving forward',
+      movement: 'Touch chin with thumb then bounce outward in two small arcs',
+    },
+  },
+  grandpa: {
+    parameters: {
+      handshape: 'Open 5-hand',
+      location: 'Forehead moving forward',
+      movement: 'Touch forehead with thumb then bounce outward in two small arcs',
+    },
+  },
+  aunt: {
+    parameters: {
+      handshape: 'A-handshape',
+      location: 'Side of lower cheek/chin',
+      movement: 'Hold near lower cheek and twist wrist gently twice',
+    },
+  },
+  uncle: {
+    parameters: {
+      handshape: 'U-handshape',
+      location: 'Near temple/forehead',
+      movement: 'Hold near temple and twist wrist gently twice',
+    },
+  },
+  boy: {
+    parameters: {
+      handshape: 'Flat C-hand closing into flat O',
+      location: 'Side of forehead',
+      movement: 'Pinch fingertips closed toward thumb twice as if grabbing a cap brim',
+    },
+  },
+  brown: {
+    parameters: {
+      handshape: 'B-handshape (4 fingers together)',
+      location: 'Side of cheek',
+      movement: 'Slide index-finger edge straight down along cheek',
+    },
+  },
+  orange: {
+    parameters: {
+      handshape: 'C-handshape',
+      location: 'Directly in front of chin',
+      movement: 'Squeeze hand twice into an S-fist as if squeezing an orange',
     },
   },
 };

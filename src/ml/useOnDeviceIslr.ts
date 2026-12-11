@@ -19,6 +19,8 @@ export interface LandmarkExtractionMeta {
   luma: number;
   rotationDegrees: number;
   isMirrored: boolean;
+  frameWidth: number;
+  frameHeight: number;
   leftHandPoints: number[];
   rightHandPoints: number[];
 }
@@ -75,6 +77,8 @@ export function useOnDeviceIslr(): OnDeviceIslrHook {
         luma: typeof res.luma === 'number' ? res.luma : 0,
         rotationDegrees: typeof res.rotationDegrees === 'number' ? res.rotationDegrees : 0,
         isMirrored: Boolean(res.isMirrored),
+        frameWidth: typeof res.frameWidth === 'number' ? res.frameWidth : 0,
+        frameHeight: typeof res.frameHeight === 'number' ? res.frameHeight : 0,
         leftHandPoints: Array.isArray(res.leftHandPoints)
           ? (res.leftHandPoints as number[])
           : [],

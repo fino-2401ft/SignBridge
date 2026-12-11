@@ -1,11 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// SIGNBRIDGE — Firestore Seed Script (Full — v2)
+// SIGNBRIDGE — Firestore Seed Script (Full — v5, Deduplicated & Verified)
 // Run: node scripts/seed.cjs
 //
-// Includes:
-//   - 30 original signs (Greetings, Basics, Daily, Family, Numbers, Colors)
-//   - 26 alphabet signs (A-Z) with ASL finger-spelling descriptions
-//   - 6 learning paths + 1 Alphabet path
+// Structure:
+//   - intro: Introduction to ASL (3 theory lessons)
+//   - vocab_1..vocab_5: 50 unique ISLR-250 words (zero cross-unit repetition)
+//     * Unit 1 (10/10) + start of Unit 2 (4/10) already have verified PASS videos!
+//   - numbers, alphabet_1, alphabet_2: Video-Only Units at the end
 // ─────────────────────────────────────────────────────────────────────────────
 
 const { initializeApp } = require('firebase/app');
@@ -23,139 +24,158 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// ── 30 ký hiệu ASL gốc ────────────────────────────────────────────────────────
-const SIGNS = [
-  // Greetings
-  { id: 'hello',      title: 'Hello',      category: 'Greetings', difficulty: 'Easy',   emoji: '👋', videoId: 'lj_LKBQJ1Pk', description: 'Open hand, wave side to side from forehead.' },
-  { id: 'goodbye',    title: 'Goodbye',    category: 'Greetings', difficulty: 'Easy',   emoji: '🤚', videoId: 'DkODLAiC7IY', description: 'Wave hand back and forth.' },
-  { id: 'please',     title: 'Please',     category: 'Greetings', difficulty: 'Easy',   emoji: '🙏', videoId: 'U3Ld9POAYQ0', description: 'Flat hand on chest, circular motion.' },
-  { id: 'thankyou',   title: 'Thank You',  category: 'Greetings', difficulty: 'Easy',   emoji: '🤲', videoId: 'R7a8CCpLVi4', description: 'Fingers touch chin, move forward.' },
-  { id: 'sorry',      title: 'Sorry',      category: 'Greetings', difficulty: 'Easy',   emoji: '😔', videoId: 'LVkHaqMpkVE', description: 'Fist on chest, circular motion.' },
-  { id: 'yes',        title: 'Yes',        category: 'Greetings', difficulty: 'Easy',   emoji: '✅', videoId: 'xpNaHC8XGd8', description: 'Fist nods up and down like a head nodding.' },
-  { id: 'no',         title: 'No',         category: 'Greetings', difficulty: 'Easy',   emoji: '❌', videoId: 'H3PO7RL4bZY', description: 'Index and middle finger snap closed against thumb.' },
-  // Basics
-  { id: 'help',       title: 'Help',       category: 'Basics',    difficulty: 'Easy',   emoji: '🆘', videoId: 'pLHDaKjknLs', description: 'Thumb up hand lifts flat hand.' },
-  { id: 'want',       title: 'Want',       category: 'Basics',    difficulty: 'Easy',   emoji: '🙋', videoId: 'BHTMjHkx0sE', description: 'Claw hands pull toward body.' },
-  { id: 'need',       title: 'Need',       category: 'Basics',    difficulty: 'Medium', emoji: '📌', videoId: 'seLqgbZ-Zso', description: 'Bent index finger bends down repeatedly.' },
-  { id: 'understand', title: 'Understand', category: 'Basics',    difficulty: 'Medium', emoji: '💡', videoId: 'AlGqFAGWVo0', description: 'Index flicks up from forehead.' },
-  { id: 'like',       title: 'Like',       category: 'Basics',    difficulty: 'Easy',   emoji: '👍', videoId: '7vfz7rBQ3fQ', description: 'Middle finger and thumb pinch from chest outward.' },
-  // Daily
-  { id: 'eat',        title: 'Eat',        category: 'Daily',     difficulty: 'Easy',   emoji: '🍽️', videoId: 'QoqhkWvKMbk', description: 'Flat fingers tap mouth repeatedly.' },
-  { id: 'drink',      title: 'Drink',      category: 'Daily',     difficulty: 'Easy',   emoji: '🥤', videoId: 'v-Bpb4UcFiA', description: 'C-shaped hand tilts toward mouth.' },
-  { id: 'sleep',      title: 'Sleep',      category: 'Daily',     difficulty: 'Easy',   emoji: '😴', videoId: 'h7IiMjWlVGo', description: 'Hand drops from forehead and fingers close.' },
-  { id: 'work',       title: 'Work',       category: 'Daily',     difficulty: 'Medium', emoji: '💼', videoId: '6rN8S_KHPSU', description: 'Fists tap together at wrists.' },
-  { id: 'school',     title: 'School',     category: 'Daily',     difficulty: 'Easy',   emoji: '🏫', videoId: 'Q7Fg21dUq30', description: 'Flat hands clap twice.' },
-  { id: 'home',       title: 'Home',       category: 'Daily',     difficulty: 'Easy',   emoji: '🏠', videoId: 'GUZhFjkiWvE', description: 'Fingers together tap cheek then side of cheek.' },
-  // Family
-  { id: 'mother',     title: 'Mother',     category: 'Family',    difficulty: 'Easy',   emoji: '👩', videoId: 'SuCqIVPiKQs', description: 'Open hand, thumb touches chin.' },
-  { id: 'father',     title: 'Father',     category: 'Family',    difficulty: 'Easy',   emoji: '👨', videoId: 'GPzl3ZDi9EI', description: 'Open hand, thumb touches forehead.' },
-  { id: 'baby',       title: 'Baby',       category: 'Family',    difficulty: 'Easy',   emoji: '👶', videoId: 'v7LGQ2tWbW8', description: 'Arms cradle and rock like holding a baby.' },
-  { id: 'friend',     title: 'Friend',     category: 'Family',    difficulty: 'Easy',   emoji: '🤝', videoId: 'YgZ5JN5JQCQ', description: 'Index fingers hook together and swap positions.' },
+// Failing / misclassified legacy Cloudinary URLs identified by scripts/verify_reference_videos.py
+// Clearing these lets passing words (home, like, green) play verified local .mp4 via videoMap.ts
+// and prevents wrong reference videos from playing for book, food, go, read, tomorrow.
+const BLOCKED_LEGACY_VIDEO_IDS = new Set([
+  'home',
+  'like',
+  'green',
+  'book',
+  'food',
+  'go',
+  'read',
+  'tomorrow',
+]);
+
+// ── 50 Unique ISLR-250 Supported ASL Signs (Units 1–5) ───────────────────────
+const ISLR_SIGNS = [
+  // Unit 1: Everyday Essentials (10/10 verified PASS reference videos)
+  { id: 'hello',     title: 'Hello',     category: 'Greetings', difficulty: 'Easy',   emoji: '👋', description: 'Open flat hand starts at the forehead and moves outward like a friendly salute.' },
+  { id: 'please',    title: 'Please',    category: 'Greetings', difficulty: 'Easy',   emoji: '🙏', description: 'Flat palm rubs smoothly in a circle over the center of the chest.' },
+  { id: 'thankyou',  title: 'Thank You', category: 'Greetings', difficulty: 'Easy',   emoji: '🤲', description: 'Flat fingertips touch the chin then move forward toward the listener.' },
+  { id: 'yes',       title: 'Yes',       category: 'Greetings', difficulty: 'Easy',   emoji: '✅', description: 'Closed S-fist nods up and down at the wrist.' },
+  { id: 'no',        title: 'No',        category: 'Greetings', difficulty: 'Easy',   emoji: '❌', description: 'Index and middle fingers snap closed onto the thumb twice.' },
+  { id: 'drink',     title: 'Drink',     category: 'Daily',     difficulty: 'Easy',   emoji: '🥤', description: 'C-shaped hand tilts upward toward the mouth as if drinking from a cup.' },
+  { id: 'water',     title: 'Water',     category: 'Daily',     difficulty: 'Easy',   emoji: '💧', description: 'W-handshape index finger taps the side of the chin twice.' },
+  { id: 'sleep',     title: 'Sleep',     category: 'Daily',     difficulty: 'Easy',   emoji: '😴', description: 'Open 5-hand moves down across the face while closing fingers into a flat O.' },
+  { id: 'home',      title: 'Home',      category: 'Daily',     difficulty: 'Easy',   emoji: '🏠', description: 'Flat O-fingertips touch near the mouth corner, then touch the upper cheek.' },
+  { id: 'like',      title: 'Like',      category: 'Basics',    difficulty: 'Easy',   emoji: '👍', description: 'Middle finger and thumb start open on chest and pinch together pulling forward.' },
+
+  // Unit 2: Colors, Time & Daily Actions (top 4 verified PASS + 6 next ISLR words)
+  { id: 'red',       title: 'Red',       category: 'Colors',    difficulty: 'Easy',   emoji: '🔴', description: 'Index finger brushes downward gently from the lower lip twice.' },
+  { id: 'blue',      title: 'Blue',      category: 'Colors',    difficulty: 'Easy',   emoji: '🔵', description: 'B-handshape twists gently at the wrist at shoulder height.' },
+  { id: 'green',     title: 'Green',     category: 'Colors',    difficulty: 'Easy',   emoji: '🟢', description: 'G-handshape twists gently at the wrist at shoulder height.' },
+  { id: 'morning',   title: 'Morning',   category: 'Time',      difficulty: 'Easy',   emoji: '🌅', description: 'Non-dominant hand tucks under elbow crease while dominant forearm rises upward.' },
+  { id: 'go',        title: 'Go',        category: 'Daily',     difficulty: 'Easy',   emoji: '🚶', description: 'Both index fingers point forward and arc outward from the chest.' },
+  { id: 'book',      title: 'Book',      category: 'Daily',     difficulty: 'Easy',   emoji: '📖', description: 'Palms pressed together hinge open like opening a book.' },
+  { id: 'read',      title: 'Read',      category: 'Daily',     difficulty: 'Easy',   emoji: '📚', description: 'Dominant V-fingers scan downward across the open non-dominant palm.' },
+  { id: 'wake',      title: 'Wake',      category: 'Daily',     difficulty: 'Easy',   emoji: '⏰', description: 'Pinched index and thumb near the eyes pop open cleanly like opening eyelids.' },
+  { id: 'night',     title: 'Night',     category: 'Time',      difficulty: 'Easy',   emoji: '🌙', description: 'Bent dominant wrist arcs downward over the back of the non-dominant forearm.' },
+  { id: 'tomorrow',  title: 'Tomorrow',  category: 'Time',      difficulty: 'Easy',   emoji: '📆', description: 'A-handshape thumb touches side of cheek then arcs forward into future space.' },
+
+  // Unit 3: Family, Feelings & Conversation
+  { id: 'mom',       title: 'Mom',       category: 'Family',    difficulty: 'Easy',   emoji: '👩', description: 'Open 5-hand thumb taps the chin twice (female lower face zone).' },
+  { id: 'dad',       title: 'Dad',       category: 'Family',    difficulty: 'Easy',   emoji: '👨', description: 'Open 5-hand thumb taps the forehead twice (male upper face zone).' },
+  { id: 'brother',   title: 'Brother',   category: 'Family',    difficulty: 'Medium', emoji: '👦', description: 'Index touches forehead, then drops into a bent L/gun hand resting beside the other.' },
+  { id: 'child',     title: 'Child',     category: 'Family',    difficulty: 'Easy',   emoji: '🧒', description: 'Flat palm facing down pats downward at waist-to-chest height.' },
+  { id: 'happy',     title: 'Happy',     category: 'Feelings',  difficulty: 'Easy',   emoji: '😊', description: 'Open flat palm brushes upward repeatedly over the chest with a smile.' },
+  { id: 'sad',       title: 'Sad',       category: 'Feelings',  difficulty: 'Easy',   emoji: '😢', description: 'Both open 5-hands slide smoothly downward in front of the face.' },
+  { id: 'fine',      title: 'Fine',      category: 'Greetings', difficulty: 'Easy',   emoji: '👌', description: 'Open 5-hand thumb taps the center of the chest lightly once or twice.' },
+  { id: 'look',      title: 'Look',      category: 'Basics',    difficulty: 'Easy',   emoji: '👀', description: 'V-handshape points outward from near the eyes toward what you are viewing.' },
+  { id: 'give',      title: 'Give',      category: 'Basics',    difficulty: 'Easy',   emoji: '🤲', description: 'Flat O-hand starts near torso and opens slightly forward as if handing something.' },
+  { id: 'who',       title: 'Who',       category: 'Basics',    difficulty: 'Medium', emoji: '❓', description: 'L-handshape thumb rests on chin while index finger bends downward twice.' },
+
+  // Unit 4: Verbs, Clothes & Spaces
+  { id: 'food',      title: 'Food',      category: 'Daily',     difficulty: 'Easy',   emoji: '🍽️', description: 'Flat O-handshape fingertips tap the lips lightly twice.' },
+  { id: 'have',      title: 'Have',      category: 'Basics',    difficulty: 'Easy',   emoji: '🙌', description: 'Bent 5-hands bring fingertips cleanly onto both sides of the chest.' },
+  { id: 'can',       title: 'Can',       category: 'Basics',    difficulty: 'Easy',   emoji: '💪', description: 'Both S-fists dip sharply downward together once in front of torso.' },
+  { id: 'find',      title: 'Find',      category: 'Basics',    difficulty: 'Easy',   emoji: '🔍', description: 'Open hand reaches downward and pinches thumb and index upward as if picking up a gem.' },
+  { id: 'open',      title: 'Open',      category: 'Basics',    difficulty: 'Easy',   emoji: '🔓', description: 'Flat hands edge-to-edge swing outward cleanly as if opening double doors.' },
+  { id: 'where',     title: 'Where',     category: 'Basics',    difficulty: 'Easy',   emoji: '📍', description: 'Index finger points up and wags gently side to side with furrowed brows.' },
+  { id: 'shirt',     title: 'Shirt',     category: 'Clothing',  difficulty: 'Easy',   emoji: '👕', description: 'Pinch the shirt fabric near both shoulders lightly with thumb and index finger.' },
+  { id: 'shoe',      title: 'Shoe',      category: 'Clothing',  difficulty: 'Easy',   emoji: '👟', description: 'Tap the inner sides of both closed S-fists together twice in front of chest.' },
+  { id: 'store',     title: 'Store',     category: 'Places',    difficulty: 'Medium', emoji: '🏪', description: 'Both flat O-hands pivot outward twice from the wrists at chest height.' },
+  { id: 'room',      title: 'Room',      category: 'Places',    difficulty: 'Easy',   emoji: '🚪', description: 'Flat hands face inward showing two parallel walls, then rotate to show the sides.' },
+
+  // Unit 5: Extra Colors, Family & Objects
+  { id: 'yellow',    title: 'Yellow',    category: 'Colors',    difficulty: 'Easy',   emoji: '🟡', description: 'Y-handshape (thumb + pinky out) twists gently back and forth at shoulder height.' },
+  { id: 'white',     title: 'White',     category: 'Colors',    difficulty: 'Easy',   emoji: '⚪', description: 'Open 5-hand rests on chest and pulls forward while closing fingertips to thumb.' },
+  { id: 'black',     title: 'Black',     category: 'Colors',    difficulty: 'Easy',   emoji: '⚫', description: 'Index finger sweeps cleanly across the forehead from center to side.' },
+  { id: 'brown',     title: 'Brown',     category: 'Colors',    difficulty: 'Easy',   emoji: '🟤', description: 'B-handshape index edge slides smoothly downward along the cheek.' },
+  { id: 'orange',    title: 'Orange',    category: 'Colors',    difficulty: 'Easy',   emoji: '🟠', description: 'C-hand squeezes gently into an S-fist twice right in front of the chin.' },
+  { id: 'grandma',   title: 'Grandma',   category: 'Family',    difficulty: 'Easy',   emoji: '👵', description: 'Open 5-hand thumb touches chin, then bounces forward once in two gentle arcs.' },
+  { id: 'grandpa',   title: 'Grandpa',   category: 'Family',    difficulty: 'Easy',   emoji: '👴', description: 'Open 5-hand thumb touches forehead, then bounces forward once in two gentle arcs.' },
+  { id: 'bath',      title: 'Bath',      category: 'Daily',     difficulty: 'Easy',   emoji: '🛁', description: 'Both A-fists rub up and down gently over the chest.' },
+  { id: 'clean',     title: 'Clean',     category: 'Daily',     difficulty: 'Easy',   emoji: '✨', description: 'Dominant flat palm sweeps smoothly across the upward-facing non-dominant palm.' },
+  { id: 'table',     title: 'Table',     category: 'Daily',     difficulty: 'Easy',   emoji: '🪵', description: 'Dominant forearm pats down twice across the horizontal non-dominant forearm.' },
+];
+
+// ── Video-Only Reference Signs (Outside 250 ISLR Camera Model) ───────────────
+const VIDEO_ONLY_SIGNS = [
   // Numbers
-  { id: 'one',        title: 'One',        category: 'Numbers',   difficulty: 'Easy',   emoji: '1️⃣', videoId: 'MDtCCJ_-M_I', description: 'Index finger points up.' },
-  { id: 'two',        title: 'Two',        category: 'Numbers',   difficulty: 'Easy',   emoji: '2️⃣', videoId: 'MDtCCJ_-M_I', description: 'Index and middle fingers up (V shape).' },
-  { id: 'three',      title: 'Three',      category: 'Numbers',   difficulty: 'Easy',   emoji: '3️⃣', videoId: 'MDtCCJ_-M_I', description: 'Index, middle, and thumb up.' },
-  { id: 'five',       title: 'Five',       category: 'Numbers',   difficulty: 'Easy',   emoji: '5️⃣', videoId: 'MDtCCJ_-M_I', description: 'Open hand, all five fingers spread.' },
-  { id: 'ten',        title: 'Ten',        category: 'Numbers',   difficulty: 'Easy',   emoji: '🔟', videoId: 'MDtCCJ_-M_I', description: 'Thumb up, shake wrist side to side.' },
-  // Colors
-  { id: 'blue',       title: 'Blue',       category: 'Colors',    difficulty: 'Easy',   emoji: '🔵', videoId: 'BoLqK5d9VqY', description: 'B-handshape twists at wrist.' },
-  { id: 'red',        title: 'Red',        category: 'Colors',    difficulty: 'Easy',   emoji: '🔴', videoId: 'BoLqK5d9VqY', description: 'Index finger brushes down lips.' },
-  { id: 'green',      title: 'Green',      category: 'Colors',    difficulty: 'Easy',   emoji: '🟢', videoId: 'BoLqK5d9VqY', description: 'G-handshape twists at wrist.' },
-  // Custom Vocabulary Words
-  { id: 'book',       title: 'Book',       category: 'Vocabulary', difficulty: 'Easy',   emoji: '📖', videoId: 'h7IiMjWlVGo', description: 'Clasp palms together then open them like opening a book.' },
-  { id: 'buy',        title: 'Buy',        category: 'Vocabulary', difficulty: 'Easy',   emoji: '💳', videoId: 'h7IiMjWlVGo', description: 'Place flat hand on other palm, then move it forward and down.' },
-  { id: 'coffee',     title: 'Coffee',     category: 'Vocabulary', difficulty: 'Easy',   emoji: '☕', videoId: 'h7IiMjWlVGo', description: 'Two closed fists, one on top of the other, rotating in a grinding motion.' },
-  { id: 'come',       title: 'Come',       category: 'Vocabulary', difficulty: 'Easy',   emoji: '🏃', videoId: 'h7IiMjWlVGo', description: 'Point index fingers toward each other and roll them inward.' },
-  { id: 'food',       title: 'Food',       category: 'Vocabulary', difficulty: 'Easy',   emoji: '🍔', videoId: 'h7IiMjWlVGo', description: 'Fingertips of flat O-handshape tap mouth repeatedly.' },
-  { id: 'game',       title: 'Game',       category: 'Vocabulary', difficulty: 'Easy',   emoji: '🎮', videoId: 'h7IiMjWlVGo', description: 'Two thumbs-up fists tap together at the knuckles.' },
-  { id: 'go',         title: 'Go',         category: 'Vocabulary', difficulty: 'Easy',   emoji: '🚶', videoId: 'h7IiMjWlVGo', description: 'Point index fingers forward and move them away from the body.' },
-  { id: 'i',          title: 'I',          category: 'Vocabulary', difficulty: 'Easy',   emoji: '👤', videoId: 'h7IiMjWlVGo', description: 'Point index finger to center of chest.' },
-  { id: 'market',     title: 'Market',     category: 'Vocabulary', difficulty: 'Medium', emoji: '🛒', videoId: 'h7IiMjWlVGo', description: 'Flat hands push forward and back alternately.' },
-  { id: 'morning',    title: 'Morning',    category: 'Vocabulary', difficulty: 'Easy',   emoji: '🌅', videoId: 'h7IiMjWlVGo', description: 'Dominant hand rises up from behind non-dominant arm.' },
-  { id: 'movie',      title: 'Movie',      category: 'Vocabulary', difficulty: 'Medium', emoji: '🎬', videoId: 'h7IiMjWlVGo', description: 'Open non-dominant palm sideways, wave dominant hand in front.' },
-  { id: 'play',       title: 'Play',       category: 'Vocabulary', difficulty: 'Easy',   emoji: '🎈', videoId: 'h7IiMjWlVGo', description: 'Y-handshapes twist back and forth at the wrists.' },
-  { id: 'read',       title: 'Read',       category: 'Vocabulary', difficulty: 'Easy',   emoji: '📚', videoId: 'h7IiMjWlVGo', description: 'Index and middle fingers sweep down the open palm of other hand.' },
-  { id: 'study',      title: 'Study',      category: 'Vocabulary', difficulty: 'Easy',   emoji: '✏️', videoId: 'h7IiMjWlVGo', description: 'Fingertips of dominant hand flutter over open non-dominant palm.' },
-  { id: 'today',      title: 'Today',      category: 'Vocabulary', difficulty: 'Easy',   emoji: '📅', videoId: 'h7IiMjWlVGo', description: 'Y-handshapes move downward twice in front of chest.' },
-  { id: 'tomorrow',   title: 'Tomorrow',   category: 'Vocabulary', difficulty: 'Easy',   emoji: '📆', videoId: 'h7IiMjWlVGo', description: 'Thumb of A-handshape moves forward from the side of the cheek.' },
-  { id: 'watch',      title: 'Watch',      category: 'Vocabulary', difficulty: 'Easy',   emoji: '👀', videoId: 'h7IiMjWlVGo', description: 'Index and middle finger (V-shape) point outward from eyes.' },
-  { id: 'water',      title: 'Water',      category: 'Vocabulary', difficulty: 'Easy',   emoji: '💧', videoId: 'h7IiMjWlVGo', description: 'W-handshape index finger taps side of chin.' },
-  { id: 'we',         title: 'We',         category: 'Vocabulary', difficulty: 'Easy',   emoji: '👥', videoId: 'h7IiMjWlVGo', description: 'Index finger arcs from dominant to non-dominant shoulder.' },
+  { id: 'one',   title: 'One',   category: 'Numbers', difficulty: 'Easy', emoji: '1️⃣', description: 'Index finger points straight up with palm facing inward.' },
+  { id: 'two',   title: 'Two',   category: 'Numbers', difficulty: 'Easy', emoji: '2️⃣', description: 'Index and middle fingers form a V shape with palm facing inward.' },
+  { id: 'three', title: 'Three', category: 'Numbers', difficulty: 'Easy', emoji: '3️⃣', description: 'Thumb, index, and middle fingers extended with palm facing inward.' },
+  { id: 'five',  title: 'Five',  category: 'Numbers', difficulty: 'Easy', emoji: '5️⃣', description: 'Open hand with all five fingers spread wide, palm facing inward.' },
+  { id: 'ten',   title: 'Ten',   category: 'Numbers', difficulty: 'Easy', emoji: '🔟', description: 'Thumb pointing up in an A-fist, shaking wrist gently side to side.' },
+  // Alphabet A-Z
+  { id: 'asl_a', title: 'A', category: 'Alphabet', difficulty: 'Easy',   emoji: '🅰️', description: 'Fist with thumb resting on the side of the index finger.' },
+  { id: 'asl_b', title: 'B', category: 'Alphabet', difficulty: 'Easy',   emoji: '🅱️', description: 'Four fingers up and together, thumb folded across palm.' },
+  { id: 'asl_c', title: 'C', category: 'Alphabet', difficulty: 'Easy',   emoji: '©️', description: 'Curved hand forming a C shape, fingers and thumb facing sideways.' },
+  { id: 'asl_d', title: 'D', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Index finger up, other fingers curved, touch thumb to form a D shape.' },
+  { id: 'asl_e', title: 'E', category: 'Alphabet', difficulty: 'Easy',   emoji: '📧', description: 'Fingers bent and curved down, touching thumb in an E shape.' },
+  { id: 'asl_f', title: 'F', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Index finger and thumb touch (OK sign), other 3 fingers up.' },
+  { id: 'asl_g', title: 'G', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Index finger and thumb point horizontally with other fingers closed.' },
+  { id: 'asl_h', title: 'H', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Index and middle finger extended together, pointing sideways.' },
+  { id: 'asl_i', title: 'I', category: 'Alphabet', difficulty: 'Easy',   emoji: 'ℹ️', description: 'Pinky finger extended up, other fingers closed in a fist.' },
+  { id: 'asl_j', title: 'J', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', description: 'Pinky up (like I), then draw a J shape in the air.' },
+  { id: 'asl_k', title: 'K', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', description: 'Index and middle fingers up in a V, thumb between them.' },
+  { id: 'asl_l', title: 'L', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Index finger up, thumb out to side forming an L shape.' },
+  { id: 'asl_m', title: 'M', category: 'Alphabet', difficulty: 'Medium', emoji: 'Ⓜ️', description: 'Three fingers folded over thumb.' },
+  { id: 'asl_n', title: 'N', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', description: 'Two fingers folded over thumb.' },
+  { id: 'asl_o', title: 'O', category: 'Alphabet', difficulty: 'Easy',   emoji: '⭕', description: 'All fingers and thumb curve around to form an O shape.' },
+  { id: 'asl_p', title: 'P', category: 'Alphabet', difficulty: 'Medium', emoji: '🅿️', description: 'Like K handshape but pointing downward.' },
+  { id: 'asl_q', title: 'Q', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', description: 'Like G handshape but pointing downward.' },
+  { id: 'asl_r', title: 'R', category: 'Alphabet', difficulty: 'Easy',   emoji: '®️', description: 'Index and middle fingers extended and crossed.' },
+  { id: 'asl_s', title: 'S', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Fist with thumb over fingers.' },
+  { id: 'asl_t', title: 'T', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Fist with thumb between index and middle fingers.' },
+  { id: 'asl_u', title: 'U', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Index and middle fingers up together, pointing up.' },
+  { id: 'asl_v', title: 'V', category: 'Alphabet', difficulty: 'Easy',   emoji: '✌️', description: 'Index and middle fingers spread apart forming a V.' },
+  { id: 'asl_w', title: 'W', category: 'Alphabet', difficulty: 'Easy',   emoji: '🔤', description: 'Three fingers (index, middle, ring) spread apart forming a W.' },
+  { id: 'asl_x', title: 'X', category: 'Alphabet', difficulty: 'Easy',   emoji: '❌', description: 'Index finger bent like a hook.' },
+  { id: 'asl_y', title: 'Y', category: 'Alphabet', difficulty: 'Easy',   emoji: '🤙', description: 'Pinky and thumb extended out.' },
+  { id: 'asl_z', title: 'Z', category: 'Alphabet', difficulty: 'Medium', emoji: '💤', description: 'Index finger traces a Z shape in the air.' },
 ];
 
-// ── 26 Bảng chữ cái ASL ───────────────────────────────────────────────────────
-const ALPHABET_SIGNS = [
-  { id: 'asl_a', title: 'A', category: 'Alphabet', difficulty: 'Easy', emoji: '🅰️', videoURL: '', description: 'Fist with thumb resting on the side of the index finger.' },
-  { id: 'asl_b', title: 'B', category: 'Alphabet', difficulty: 'Easy', emoji: '🅱️', videoURL: '', description: 'Four fingers up and together, thumb folded across palm.' },
-  { id: 'asl_c', title: 'C', category: 'Alphabet', difficulty: 'Easy', emoji: '©️', videoURL: '', description: 'Curved hand forming a C shape, fingers and thumb facing sideways.' },
-  { id: 'asl_d', title: 'D', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Index finger up, other fingers curved, touch thumb to form a D shape.' },
-  { id: 'asl_e', title: 'E', category: 'Alphabet', difficulty: 'Easy', emoji: '📧', videoURL: '', description: 'Fingers bent and curved down, touching thumb in an E shape.' },
-  { id: 'asl_f', title: 'F', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Index finger and thumb touch (OK sign), other 3 fingers up.' },
-  { id: 'asl_g', title: 'G', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Index finger and thumb point horizontally with other fingers closed.' },
-  { id: 'asl_h', title: 'H', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Index and middle finger extended together, pointing sideways.' },
-  { id: 'asl_i', title: 'I', category: 'Alphabet', difficulty: 'Easy', emoji: 'ℹ️', videoURL: '', description: 'Pinky finger extended up, other fingers closed in a fist.' },
-  { id: 'asl_j', title: 'J', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', videoURL: '', description: 'Pinky up (like I), then draw a J shape in the air.' },
-  { id: 'asl_k', title: 'K', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', videoURL: '', description: 'Index and middle fingers up in a V, thumb between them.' },
-  { id: 'asl_l', title: 'L', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Index finger up, thumb out to side forming an L shape.' },
-  { id: 'asl_m', title: 'M', category: 'Alphabet', difficulty: 'Medium', emoji: 'Ⓜ️', videoURL: '', description: 'Three fingers folded over thumb.' },
-  { id: 'asl_n', title: 'N', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', videoURL: '', description: 'Two fingers folded over thumb.' },
-  { id: 'asl_o', title: 'O', category: 'Alphabet', difficulty: 'Easy', emoji: '⭕', videoURL: '', description: 'All fingers and thumb curve around to form an O shape.' },
-  { id: 'asl_p', title: 'P', category: 'Alphabet', difficulty: 'Medium', emoji: '🅿️', videoURL: '', description: 'Like K handshape but pointing downward.' },
-  { id: 'asl_q', title: 'Q', category: 'Alphabet', difficulty: 'Medium', emoji: '🔤', videoURL: '', description: 'Like G handshape but pointing downward.' },
-  { id: 'asl_r', title: 'R', category: 'Alphabet', difficulty: 'Easy', emoji: '®️', videoURL: '', description: 'Index and middle fingers extended and crossed.' },
-  { id: 'asl_s', title: 'S', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Fist with thumb over fingers.' },
-  { id: 'asl_t', title: 'T', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Fist with thumb between index and middle fingers.' },
-  { id: 'asl_u', title: 'U', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Index and middle fingers up together, pointing up.' },
-  { id: 'asl_v', title: 'V', category: 'Alphabet', difficulty: 'Easy', emoji: '✌️', videoURL: '', description: 'Index and middle fingers spread apart forming a V (peace sign).' },
-  { id: 'asl_w', title: 'W', category: 'Alphabet', difficulty: 'Easy', emoji: '🔤', videoURL: '', description: 'Three fingers (index, middle, ring) spread apart forming a W.' },
-  { id: 'asl_x', title: 'X', category: 'Alphabet', difficulty: 'Easy', emoji: '❌', videoURL: '', description: 'Index finger bent like a hook.' },
-  { id: 'asl_y', title: 'Y', category: 'Alphabet', difficulty: 'Easy', emoji: '🤙', videoURL: '', description: 'Pinky and thumb extended out (hang-loose/shaka).' },
-  { id: 'asl_z', title: 'Z', category: 'Alphabet', difficulty: 'Medium', emoji: '💤', videoURL: '', description: 'Index finger traces a Z shape in the air.' },
-];
+const ALL_SIGNS = [...ISLR_SIGNS, ...VIDEO_ONLY_SIGNS];
 
-const ALL_SIGNS = [...SIGNS, ...ALPHABET_SIGNS];
-
-// ── Learning Paths ─────────────────────────────────────────────────────────────
+// ── Learning Paths (Zero Cross-Unit Word Repetition) ──────────────────────────
 const LEARNING_PATHS = [
-  { id: 'intro',       title: 'Introduction to ASL',       description: 'Understand the power of sign language and how it connects communities', icon: '✨', order: 1,  totalXP: 90,  lessonCount: 3  },
-  { id: 'vocab_1',    title: 'Basic Vocabulary - Part 1', description: 'Learn daily words: book, buy, coffee, come, drink, food, game, go, home, i', icon: 'star-outline', order: 2,  totalXP: 300, lessonCount: 10 },
-  { id: 'vocab_2',    title: 'Basic Vocabulary - Part 2', description: 'Learn daily words: like, market, morning, movie, play, read, school, study, today, tomorrow', icon: 'star-outline', order: 3,  totalXP: 300, lessonCount: 10 },
-  { id: 'vocab_3',    title: 'Basic Vocabulary - Part 3', description: 'Learn daily words: watch, water, we', icon: 'star-outline', order: 4,  totalXP: 90,  lessonCount: 3  },
-  { id: 'alphabet_1', title: 'ASL Alphabet - Part 1',     description: 'Learn ASL letters A to M',      icon: '🔤', order: 5,  totalXP: 260, lessonCount: 13 },
-  { id: 'alphabet_2', title: 'ASL Alphabet - Part 2',     description: 'Learn ASL letters N to Z',      icon: '🔤', order: 6,  totalXP: 260, lessonCount: 13 },
-  { id: 'greetings',  title: 'Greetings & Meetings',      description: 'Learn how to greet and meet people in ASL', icon: '👋', order: 7,  totalXP: 210, lessonCount: 7  },
-  { id: 'basics',     title: 'Essential Communication',   description: 'Learn how to express core needs in ASL', icon: '💡', order: 8,  totalXP: 150, lessonCount: 5  },
-  { id: 'daily',      title: 'Daily Life',                description: 'Everyday activities and places in ASL', icon: '🌅', order: 9,  totalXP: 180, lessonCount: 6  },
-  { id: 'family',     title: 'Family & Friends',          description: 'Vocabulary about loved ones and friends', icon: '👨‍👩‍👧', order: 10, totalXP: 120, lessonCount: 4  },
-  { id: 'numbers',    title: 'ASL Numbers',               description: 'Learn basic counting and number signs', icon: '🔢', order: 11, totalXP: 150, lessonCount: 5  },
-  { id: 'colors',     title: 'ASL Colors',                description: 'Learn color names in American Sign Language', icon: '🎨', order: 12, totalXP: 90,  lessonCount: 3  },
+  { id: 'intro',      title: 'Introduction to ASL',             description: 'Understand ASL structure, visual grammar, and Deaf culture basics', icon: '✨', order: 1, totalXP: 90,  lessonCount: 3  },
+  // 5 Progressive AI-Camera-Ready Units (50 unique words, 100% inside 250 ISLR labels)
+  { id: 'vocab_1',    title: 'Unit 1 · Everyday Essentials',    description: 'hello, please, thank you, yes, no, drink, water, sleep, home, like', icon: 'star-outline', order: 2, totalXP: 300, lessonCount: 10 },
+  { id: 'vocab_2',    title: 'Unit 2 · Colors, Time & Actions', description: 'red, blue, green, morning, go, book, read, wake, night, tomorrow', icon: 'star-outline', order: 3, totalXP: 300, lessonCount: 10 },
+  { id: 'vocab_3',    title: 'Unit 3 · Family & Feelings',      description: 'mom, dad, brother, child, happy, sad, fine, look, give, who', icon: 'star-outline', order: 4, totalXP: 300, lessonCount: 10 },
+  { id: 'vocab_4',    title: 'Unit 4 · Verbs, Clothes & Places',description: 'food, have, can, find, open, where, shirt, shoe, store, room', icon: 'star-outline', order: 5, totalXP: 300, lessonCount: 10 },
+  { id: 'vocab_5',    title: 'Unit 5 · Extra Colors & Objects', description: 'yellow, white, black, brown, orange, grandma, grandpa, bath, clean, table', icon: 'star-outline', order: 6, totalXP: 300, lessonCount: 10 },
+  // Video-Only Reference Units (Outside 250 ISLR Camera Vocabulary)
+  { id: 'numbers',    title: 'ASL Numbers',                     description: 'Counting 1–10 with proper palm orientation (Video Guide)', icon: '🔢', order: 7, totalXP: 150, lessonCount: 5  },
+  { id: 'alphabet_1', title: 'ASL Alphabet - Part 1',           description: 'Finger-spelling letters A to M (Video Guide)', icon: '🔤', order: 8, totalXP: 260, lessonCount: 13 },
+  { id: 'alphabet_2', title: 'ASL Alphabet - Part 2',           description: 'Finger-spelling letters N to Z (Video Guide)', icon: '🔤', order: 9, totalXP: 260, lessonCount: 13 },
 ];
 
 // ── Lesson mapping ─────────────────────────────────────────────────────────────
 const PATH_LESSONS = {
-  vocab_1:   ['book', 'buy', 'coffee', 'come', 'drink', 'food', 'game', 'go', 'home', 'i'],
-  vocab_2:   ['like', 'market', 'morning', 'movie', 'play', 'read', 'school', 'study', 'today', 'tomorrow'],
-  vocab_3:   ['watch', 'water', 'we'],
-  intro:     ['hello', 'understand', 'yes'],
-  alphabet_1:  ALPHABET_SIGNS.slice(0, 13).map(s => s.id),
-  alphabet_2:  ALPHABET_SIGNS.slice(13).map(s => s.id),
-  greetings: ['hello', 'goodbye', 'please', 'thankyou', 'sorry', 'yes', 'no'],
-  basics:    ['help', 'want', 'need', 'understand', 'like'],
-  daily:     ['eat', 'drink', 'sleep', 'work', 'school', 'home'],
-  family:    ['mother', 'father', 'baby', 'friend'],
-  numbers:   ['one', 'two', 'three', 'five', 'ten'],
-  colors:    ['blue', 'red', 'green'],
+  intro:      ['hello', 'like', 'yes'],
+  vocab_1:    ['hello', 'please', 'thankyou', 'yes', 'no', 'drink', 'water', 'sleep', 'home', 'like'],
+  vocab_2:    ['red', 'blue', 'green', 'morning', 'go', 'book', 'read', 'wake', 'night', 'tomorrow'],
+  vocab_3:    ['mom', 'dad', 'brother', 'child', 'happy', 'sad', 'fine', 'look', 'give', 'who'],
+  vocab_4:    ['food', 'have', 'can', 'find', 'open', 'where', 'shirt', 'shoe', 'store', 'room'],
+  vocab_5:    ['yellow', 'white', 'black', 'brown', 'orange', 'grandma', 'grandpa', 'bath', 'clean', 'table'],
+  numbers:    ['one', 'two', 'three', 'five', 'ten'],
+  alphabet_1: VIDEO_ONLY_SIGNS.filter(s => s.category === 'Alphabet').slice(0, 13).map(s => s.id),
+  alphabet_2: VIDEO_ONLY_SIGNS.filter(s => s.category === 'Alphabet').slice(13).map(s => s.id),
 };
 
 // ── Seed ────────────────────────────────────────────────────────────────────────
 async function seedAll() {
   const now = Date.now();
-  console.log('🌱 Starting Firestore full seed v3...\n');
+  console.log('🌱 Starting Firestore full seed v5 (Deduplicated & ISLR-250 verified)...\n');
 
-  // 0a. Reset ALL user progress so they start fresh with the new path ordering
+  // 0a. Reset ALL user progress so unit order & lessons stay clean
   console.log('🔄 Resetting all user progress...');
   try {
-    // Progress is stored in top-level collection: userProgress/{uid}
     const progressSnap = await getDocs(collection(db, 'userProgress'));
     let resetCount = 0;
     for (const progressDoc of progressSnap.docs) {
@@ -177,26 +197,21 @@ async function seedAll() {
     console.warn('  ⚠ Could not reset user progress:', err.message);
   }
 
-
-  // 0. Clean up obsolete paths (e.g. old unified 'alphabet' path)
+  // 0. Clean up obsolete paths (including retired overlapping greetings/basics/daily/family/colors)
   console.log('🧹 Checking for obsolete learning paths to delete...');
   try {
     const pathsCol = collection(db, 'learningPaths');
     const pathsSnap = await getDocs(pathsCol);
     const activePathIds = LEARNING_PATHS.map(p => p.id);
-    
+
     for (const pathDoc of pathsSnap.docs) {
       if (!activePathIds.includes(pathDoc.id)) {
         console.log(`🧹 Deleting obsolete path: ${pathDoc.id}...`);
-        
-        // Delete all lessons inside lessons subcollection first
         const lessonsCol = collection(db, 'learningPaths', pathDoc.id, 'lessons');
         const lessonsSnap = await getDocs(lessonsCol);
         for (const lessonDoc of lessonsSnap.docs) {
           await deleteDoc(doc(db, 'learningPaths', pathDoc.id, 'lessons', lessonDoc.id));
         }
-        
-        // Delete the path document itself
         await deleteDoc(doc(db, 'learningPaths', pathDoc.id));
         console.log(`  ✓ Cleaned up obsolete path: ${pathDoc.id}`);
       }
@@ -205,8 +220,8 @@ async function seedAll() {
     console.warn('Warning during obsolete paths cleanup:', err.message);
   }
 
-  // 1. Fetch existing dictionary documents to check for Cloudinary video links
-  console.log('🔍 Checking existing dictionary in Firestore for Cloudinary URLs...');
+  // 1. Fetch existing dictionary documents to preserve verified Cloudinary URLs
+  console.log('🔍 Checking existing dictionary in Firestore for verified Cloudinary URLs...');
   const dictCol = collection(db, 'dictionary');
   const dictSnap = await getDocs(dictCol);
   const existingSigns = {};
@@ -214,37 +229,41 @@ async function seedAll() {
     existingSigns[dDoc.id] = dDoc.data();
   });
 
-  // 1.1 All signs (original + alphabet + new vocabulary)
+  // 1.1 Seed all dictionary signs
   const batch1 = writeBatch(db);
   for (const sign of ALL_SIGNS) {
     const ref = doc(db, 'dictionary', sign.id);
     const existing = existingSigns[sign.id];
-    
-    let videoURL = sign.videoId ? `https://www.youtube.com/watch?v=${sign.videoId}` : (sign.videoURL || '');
-    let thumbnailURL = sign.videoId ? `https://img.youtube.com/vi/${sign.videoId}/hqdefault.jpg` : '';
-    
-    if (existing && existing.videoURL) {
-      const isCloudinary = existing.videoURL.includes('cloudinary') || existing.videoURL.includes('res.cloudinary.com');
-      if (isCloudinary) {
-        console.log(`   preserving Cloudinary URL for sign: ${sign.id} (${existing.videoURL})`);
-        videoURL = existing.videoURL;
-        if (existing.thumbnailURL) {
-          thumbnailURL = existing.thumbnailURL;
-        }
+
+    let videoURL = '';
+    let thumbnailURL = '';
+
+    if (
+      existing &&
+      existing.videoURL &&
+      !BLOCKED_LEGACY_VIDEO_IDS.has(sign.id) &&
+      (existing.videoURL.includes('cloudinary') || existing.videoURL.includes('res.cloudinary.com'))
+    ) {
+      console.log(`   preserving verified Cloudinary URL for sign: ${sign.id}`);
+      videoURL = existing.videoURL;
+      if (existing.thumbnailURL) {
+        thumbnailURL = existing.thumbnailURL;
       }
+    } else if (BLOCKED_LEGACY_VIDEO_IDS.has(sign.id) && existing && existing.videoURL) {
+      console.log(`   clearing failing/legacy URL for sign: ${sign.id}`);
     }
-    
+
     batch1.set(ref, {
-      id:          sign.id,
-      title:       sign.title,
-      category:    sign.category,
-      difficulty:  sign.difficulty,
-      emoji:       sign.emoji,
-      videoURL:    videoURL,
-      thumbnailURL: thumbnailURL,
+      id: sign.id,
+      title: sign.title,
+      category: sign.category,
+      difficulty: sign.difficulty,
+      emoji: sign.emoji,
+      videoURL,
+      thumbnailURL,
       description: sign.description,
-      keywords:    [sign.title.toLowerCase(), sign.category.toLowerCase()],
-      createdAt:   now,
+      keywords: [sign.title.toLowerCase(), sign.category.toLowerCase()],
+      createdAt: now,
     });
   }
   await batch1.commit();
@@ -261,6 +280,14 @@ async function seedAll() {
 
   // 3. Lessons (subcollection)
   for (const [pathId, signIds] of Object.entries(PATH_LESSONS)) {
+    const existingLessonsSnap = await getDocs(collection(db, 'learningPaths', pathId, 'lessons'));
+    const validLessonIds = new Set(signIds.map((_, idx) => `${pathId}_${idx + 1}`));
+    for (const oldLessonDoc of existingLessonsSnap.docs) {
+      if (!validLessonIds.has(oldLessonDoc.id)) {
+        await deleteDoc(oldLessonDoc.ref);
+      }
+    }
+
     const batch = writeBatch(db);
     signIds.forEach((signId, i) => {
       const lessonId = `${pathId}_${i + 1}`;
@@ -274,13 +301,13 @@ async function seedAll() {
       }
 
       batch.set(ref, {
-        id:       lessonId,
+        id: lessonId,
         pathId,
-        title:    lessonTitle,
+        title: lessonTitle,
         signId,
-        order:    i + 1,
+        order: i + 1,
         xpReward: pathId.startsWith('alphabet') ? 20 : 30,
-        type:     'video',
+        type: 'video',
         createdAt: now,
       });
     });
@@ -288,7 +315,7 @@ async function seedAll() {
     console.log(`  ✓ Lessons seeded for path: ${pathId} (${signIds.length} lessons)`);
   }
 
-  console.log('\n🎉 Done! All data seeded. Run: npx expo start --android');
+  console.log('\n🎉 Done! Deduplicated ISLR-250 curriculum seeded.');
   process.exit(0);
 }
 
