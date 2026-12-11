@@ -1,0 +1,11 @@
+# AI WebSocket server (scripts/ai_websocket_server.py) + ai_model/
+# Python 3.11. Torch CPU wheel: pip install -r scripts/requirements-ai.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+numpy<2
+mediapipe==0.10.21  # >=0.10.30 removed mp.solutions.holistic
+opencv-python==4.10.0.84
+fastapi
+uvicorn[standard]
+nltk
+pandas
+tqdm
