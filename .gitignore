@@ -41,3 +41,8 @@ google-services.json
 # generated native folders
 /ios
 /android
+
+# Python virtualenv & cache (AI server)
+.venv/
+__pycache__/
+*.pyc

@@ -1,0 +1,53 @@
+# Active Context & Session Ledger
+
+> Cập nhật ngày 2026-12-04 sau khi triển khai Issue #15 trên nhánh `feature/camera-hud-alerts` và mở PR #17.
+
+## 1. Repository và mốc đã xác minh
+
+- **Baseline phát triển tiếp** là `fino-2401ft/SignBridge` trên remote `target`. `target/main` đang ở `5a75efc` (114 commits). Đợt 1–5 đã được tích hợp qua PR #1, #3, #8, #10, #11. PR #13 đã merge pipeline CI, test runner, tài liệu đóng góp và bản sửa fallback NLTK cho từ ngoài từ vựng. [Repository](https://github.com/fino-2401ft/SignBridge) · [PR #13](https://github.com/fino-2401ft/SignBridge/pull/13)
+- **`D:/PROJECT/SignBridge-monorepo`** là worktree monorepo. Đang checkout `feature/camera-hud-alerts` tại `22724c2` (**117 commits**, +3 commits giải quyết Issue #15), đã mở [PR #17](https://github.com/fino-2401ft/SignBridge/pull/17). Local checks sau chỉnh sửa cuối: `frontend typecheck` (0 lỗi), `frontend npm test` (**27/27 passed** trên 7 suites), `backend/functions build` (0 lỗi).
+- **`D:/PROJECT/2SignBridgeApp`** là checkout đồ án cũ. Local `main` và `origin/main` trỏ tới `8571a70` của `longVo17/SignBridge_1_6`. Checkout có thay đổi staged, unstaged và untracked từ trước. Tài liệu DACN1, kịch bản demo, mã Expo 54 và memory nằm ở đây.
+
+## 2. Sản phẩm và kiến trúc đang có
+
+- SignBridge hỗ trợ học và giao tiếp bằng ASL cho người Điếc, người khiếm thính và người học. Đặc tả MVP ưu tiên Android, phản hồi trực quan, khả năng tiếp cận, quyền riêng tư và nhận diện offline. Các mục tiêu về FPS, độ trễ và offline trong PRD cần xác minh trên thiết bị.
+- `frontend/` dùng React Native, Expo, TypeScript, Zustand và Zod. `src/app/MainShell.tsx` nối năm tab Learn, Dictionary, Practice, Translate và Profile. Learn và Dictionary có luồng Firestore, Firebase callable và dữ liệu demo dự phòng. `backend/functions/` xử lý tài khoản, danh mục, bài học, tiến độ/XP và hàng đợi luyện tập. Schema monorepo dùng `learning_paths`, `lessons`, `dictionary_gestures`, `users/{uid}/path_progress` và `user_progress`. Tài liệu đồ án cũ dùng `paths`, `signs` và các đường dẫn tiến độ khác.
+- **Translate văn bản** tạo ASL gloss và phát video tuần tự từ từ điển. `frontend/src/services/aiService.ts` gọi OpenRouter/Gemini từ ứng dụng khi có cấu hình và có fallback. **Translate camera** có preview và kết nối `/ws/translate`, nhưng màn hình monorepo hiện chỉ nhận kết quả, chưa gửi frame điện thoại hoặc lệnh khởi động webcam PC mà server chờ. Luồng gửi ảnh và chế độ webcam PC có mã tham chiếu trong checkout đồ án cũ.
+- **Practice** có chọn ký hiệu, video mẫu, camera, kết quả phiên và giao diện cảnh báo. `frontend/src/stores/usePracticeStore.ts` vẫn dùng `createMockPracticeScorer`, nên điểm và cảnh báo hiện dựa trên mô phỏng. FastAPI đã có `/ws/practice`, còn `AIWebSocketClient` có unit test riêng. Kiểm tra luồng từ camera tới kết quả khi tích hợp thực tế.
+- **Gamification** có các thành phần SM-2, quiz, XP/streak và Profile. Một số màn hình vẫn dùng dữ liệu mẫu, như `frontend/src/features/notifications/NotificationsScreen.tsx`. Báo cáo milestone và README mô tả phạm vi tính năng rộng hơn phần đã nối và xác minh end-to-end.
+- **`ai-service/`** có FastAPI, OpenCV, MediaPipe Holistic, PyTorch BiLSTM và bộ ghép câu dựa trên NLTK. Cấu hình và mẫu `.npy` xác nhận đầu vào `30 × 258` gồm pose và hai tay. `SignDetect_50` là tên thư mục, `classes.txt` hiện có 28 nhãn. Manifest đang có 805 train, 175 validation và 175 test. Checkpoint `best_bilstm.pth` có cùng SHA-256 ở hai checkout. Hai endpoint thực tế là `/ws/practice` và `/ws/translate`. Luồng TFLite on-device là yêu cầu sản phẩm còn trong backlog.
+
+## 3. Kiểm chứng và tài liệu tham chiếu
+
+- [x] Đọc ba file memory, các tài liệu kỹ thuật và báo cáo tại `2SignBridgeApp/docs/`, gồm DACN1 bản Word và PDF 68 trang, báo cáo di chuyển AI Service và kịch bản thuyết trình. Đối chiếu với tài liệu discovery, PRD, requirement analysis, user stories, feature specification, kiến trúc, roadmap, mockup và báo cáo Translation & Gamification của monorepo.
+- [x] Kiểm tra cục bộ trên cây mã khớp `target/main`: frontend typecheck đạt, unit tests **22/22**, Firebase Functions build đạt. GitHub Actions run `46716204721` xác nhận cả 3 job thành công, gồm Python compile và 5 test sentence builder. Còn cần kiểm chứng inference trực tiếp, camera trên thiết bị, độ trễ và build Android. [CI run](https://github.com/fino-2401ft/SignBridge/actions/runs/46716204721)
+- **DACN1, chương 3** ghi Top-1 validation **96,6%**, test **95,4%**, dừng sớm ở epoch 52/80 trên thí nghiệm báo cáo. Đây là số liệu lịch sử. Báo cáo ghi 1.179 video trước xử lý, còn manifest được đóng gói hiện có 1.155 mẫu. Báo cáo migration ghi 126 đặc trưng, cần dùng 258 theo `ai-service/src/config.py` và mẫu mảng. Kết luận DACN1 mô tả chạy TFLite trên thiết bị, còn mã monorepo và issue #16 thể hiện công việc này đang chờ triển khai.
+- **Tra cứu**: Trong monorepo, bắt đầu từ `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, đối chiếu thêm các thư mục `docs/1-product-discovery` đến `docs/5-feature-specification`, `ai-service/README.md` và `backend/README.md`. Tài liệu `chapter-03-ai-for-requirements-product-analysis/` có ví dụ TaskFlow để tham khảo quy trình. Các tài liệu `2SignBridgeApp/docs/` và [kế hoạch migration](MONOREPO_MIGRATION_PLAN.md) ghi lịch sử đồ án và chuyển giao. [Decision log](DECISION_LOG.md) lưu quyết định kỹ thuật.
+
+## 4. Backlog và cách duy trì context
+
+**Cập nhật sau khi chốt phạm vi ngày 2026-12-05.** Android và web dành riêng cho học viên. Trọng tâm B là học từ rồi tự luyện trước camera. Galaxy S23 là thiết bị kiểm thử. Chọn ASL cho kế hoạch v2 theo ưu tiên khả thi của người dùng. UI tiếng Việt, lịch 10 tuần và các ngưỡng chất lượng là đề xuất. Chưa chạy benchmark S23. Xem [kế hoạch v2](../../docs/SIGNBRIDGE_V2_PLAN.md) cho các mốc và phạm vi dịch trực tiếp. Ghi chú thảo luận bên dưới là lịch sử trước khi chốt phạm vi.
+
+**Đề xuất đang thảo luận ngày 2026-12-05.** Người dùng đang cân nhắc xây SignBridge v2 cho cả Android và web, dùng mô hình từ cuộc thi Google ISLR để luyện ký hiệu ASL riêng lẻ. Ứng viên thử đầu tiên là notebook GRU của JosephZahar, có mã xuất TFLite và đầu vào `[T, 543, 3]`. Cần kiểm tra quyền sử dụng trọng số, tái tạo file mô hình và đo trên hai thiết bị đích. Chưa chốt kiến trúc, chọn checkpoint hoặc thay đổi backlog v1.
+
+1. [#14](https://github.com/fino-2401ft/SignBridge/issues/14) — thiết lập EAS Build và APK Android để QA trên thiết bị thật.
+2. [#15](https://github.com/fino-2401ft/SignBridge/issues/15) — cảnh báo thiếu sáng và tay ra ngoài vùng nhận diện: đã bổ sung `evaluateHandSafeZone`, `assessFrameLuminance`, HUD song ngữ EN/VI trên `CameraPreviewPanel` + `LandmarkOverlay` và 5 unit test mới ở [PR #17](https://github.com/fino-2401ft/SignBridge/pull/17); còn nối tín hiệu camera frame/landmark thật khi hoàn tất pipeline camera.
+3. [#16](https://github.com/fino-2401ft/SignBridge/issues/16) — export BiLSTM sang ONNX/TFLite, kiểm tra độ tương đương với PyTorch và đo độ trễ trên Android.
+
+- Đầu mỗi phiên hoặc hạng mục lớn, đọc ledger này rồi xác nhận repo, nhánh và `AGENTS.md` của worktree đích. Dùng `ecc-research-first` trước khi sửa mã, `ts-strict-engineering` cho TypeScript, các skill giao diện khi sửa UI và các bước Superpowers phù hợp theo `AGENTS.md`. Với monorepo, xem thêm `.agents/skills/clean-architecture-modular` và `.agents/skills/mobile-ui-animation` khi phù hợp.
+- Cập nhật ledger này sau mỗi mốc có thay đổi đáng kể hoặc khi bàn giao. Ghi commit/nhánh, phần đã xác minh, giới hạn kiểm thử, blocker và 1–3 bước tiếp theo. Ghi quyết định kỹ thuật lâu dài vào `DECISION_LOG.md`.
+
+## 5. Phiên 2026-12-10 — chạy local checkout `2SignBridgeApp`
+
+- `npx tsc --noEmit`: 0 lỗi. Metro `npx expo start --dev-client --lan` (port 8081) bundle Android OK (9.4 MB).
+- AI server: tạo `.venv` (Python 3.11, uv) + `scripts/requirements-ai.txt` (torch 2.5.1 CPU, mediapipe 0.10.21 — bản ≥0.10.30 bỏ `mp.solutions`, numpy<2). `python scripts/ai_websocket_server.py` → `GET /` trả `model_loaded: true, classes_count: 24`.
+- Lệch số liệu: checkpoint `models/best_bilstm.pth` có **24 lớp** (829.080 tham số), `classes.txt` có 28 lớp, báo cáo DACN1 ghi 28 lớp / ~30 lớp / 1179 video.
+- `.env` đổi `EXPO_PUBLIC_AI_SERVER_IP` → `192.168.1.133` (IP Wi-Fi hiện tại). `.gitignore` thêm `.venv/`.
+- Máy chưa có AVD/emulator binary, `adb devices` trống. Cần điện thoại cài `android/app/build/outputs/apk/debug/app-debug.apk` (dev client, 31/05/2026) hoặc `npx expo run:android` (JDK hệ thống là 23, RN 0.81 cần JDK 17).
+
+## Phiên 2026-12-11 · Phase 0 Google ISLR, main
+
+- [x] Lưu model Dense công khai JosephZahar Kaggle v25 và map 250 lớp vào `assets/models/`. Standard LiteRT CPU chạy được không Flex. Bản GRU trong kế hoạch chưa có checkpoint đã kiểm chứng.
+- [x] Kiểm tra 250 clip rerun thuộc 6 người ký. Top‑1 đầy đủ 136/250, xóa mặt bằng 0 hoặc NaN 112/250. Giữ x,y của 44 điểm mặt cho đầu ra giống hệt trên mẫu. [Báo cáo, checksum và cách tái lập](../../docs/reports/GOOGLE_ISLR_PHASE0.md)
+- [x] Gate webcam chưa đạt: 0/10 từ được nhắc trong phiên người học, 0 dự đoán ở 90 frame bỏ tay. CPU dưới 50 ms trên 100/100 lượt T=30 làm nóng và 247/250 clip thật với T thay đổi. Script có video mẫu cho cả 10 từ. Hai test tự động đạt.
+- Chờ xác minh quyền phân phối weights, kiểm tra lại với người ký thành thạo và đánh giá checkpoint đạt gate trước khi tích hợp Android. Chưa chuyển Phase 1/2.
