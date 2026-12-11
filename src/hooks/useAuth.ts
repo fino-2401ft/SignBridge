@@ -47,7 +47,7 @@ export const useAuth = () => {
     try {
       await signInWithGoogle();
     } catch (err: any) {
-      setError(err.message || 'Đăng nhập Google thất bại');
+      setError(err.message || 'Google Sign-In failed');
     } finally {
       setLoading(false);
     }
@@ -56,24 +56,24 @@ export const useAuth = () => {
   return { user, status, loading, error, login, register, logout, loginWithGoogle, clearError: () => setError(null) };
 };
 
-// Map Firebase error codes → user-friendly Vietnamese messages
+// Map Firebase error codes → user-friendly English messages
 const mapFirebaseError = (code: string): string => {
   switch (code) {
     case 'auth/user-not-found':
     case 'auth/wrong-password':
     case 'auth/invalid-credential':
-      return 'Email hoặc mật khẩu không đúng.';
+      return 'Incorrect email or password.';
     case 'auth/email-already-in-use':
-      return 'Email này đã được đăng ký.';
+      return 'This email is already registered.';
     case 'auth/weak-password':
-      return 'Mật khẩu phải có ít nhất 6 ký tự.';
+      return 'Password must be at least 6 characters.';
     case 'auth/invalid-email':
-      return 'Email không hợp lệ.';
+      return 'Invalid email address.';
     case 'auth/network-request-failed':
-      return 'Lỗi kết nối mạng. Kiểm tra internet của bạn.';
+      return 'Network error. Please check your internet connection.';
     case 'auth/too-many-requests':
-      return 'Quá nhiều lần thử. Vui lòng thử lại sau.';
+      return 'Too many attempts. Please try again later.';
     default:
-      return 'Có lỗi xảy ra. Vui lòng thử lại.';
+      return 'An error occurred. Please try again.';
   }
 };

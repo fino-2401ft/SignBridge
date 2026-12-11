@@ -165,13 +165,13 @@ export const signInWithGoogle = async (): Promise<User> => {
     return userCredential.user;
   } catch (error: any) {
     console.error("Error signing in with Google:", error);
-    let msg = error.message || 'Đăng nhập Google thất bại';
+    let msg = error.message || 'Google Sign-In failed';
     if (error.code === '10' || error.message?.includes('10') || error.message?.includes('DEVELOPER_ERROR')) {
-      msg = 'DEVELOPER_ERROR (Code 10): Vui lòng kiểm tra xem bạn đã bật nhà cung cấp Google trong Firebase Authentication chưa, và đảm bảo mã SHA-1 của thiết bị chạy đã được đăng ký chính xác trên Firebase Console.';
+      msg = 'DEVELOPER_ERROR (Code 10): Please verify Google Sign-In is enabled in Firebase Authentication and your device SHA-1 fingerprint is registered in Firebase Console.';
     } else if (error.code === '7' || error.message?.includes('network_error')) {
-      msg = 'Network Error (Code 7): Lỗi mạng khi kết nối tới dịch vụ Google. Vui lòng kiểm tra kết nối internet.';
+      msg = 'Network Error (Code 7): Failed to connect to Google services. Please check your internet connection.';
     } else if (error.code === '12500') {
-      msg = 'Google Play Services Error (Code 12500): Thiết bị của bạn cần cập nhật hoặc cài đặt Google Play Services.';
+      msg = 'Google Play Services Error (Code 12500): Google Play Services needs to be updated or installed on this device.';
     }
     throw new Error(msg);
   }

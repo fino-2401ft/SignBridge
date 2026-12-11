@@ -35,6 +35,8 @@ export interface IslrModelMetadata {
   readonly source: string;
   readonly license: string;
   readonly checksumSha256: string;
+  readonly modelSha256: string;
+  readonly labelsSha256: string;
   readonly byteLength: number;
   readonly sequenceLength: number;
   readonly missingValueMode: MissingValueMode;
@@ -49,6 +51,8 @@ export const ACTIVE_ISLR_MODEL: IslrModelMetadata = {
   source: 'https://github.com/hoyso48/Google---Isolated-Sign-Language-Recognition-1st-place-solution',
   license: 'MIT',
   checksumSha256: 'f55a2bb1ebe6d1e912a98e31c6ef3f995c9ae261f408fe115f2008099d3f0bb7',
+  modelSha256: 'f55a2bb1ebe6d1e912a98e31c6ef3f995c9ae261f408fe115f2008099d3f0bb7',
+  labelsSha256: '28391415b2e9fe49b81f30d9751158a1469d896418630293f0f5c56559e02ba3',
   byteLength: 11242036,
   sequenceLength: 30,
   missingValueMode: 'nan',

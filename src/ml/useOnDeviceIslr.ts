@@ -119,7 +119,7 @@ export function useOnDeviceIslr(): OnDeviceIslrHook {
         return null;
       }
 
-      return evaluatePrediction(
+      const evaluation = evaluatePrediction(
         rawOutput,
         handPresentRatio,
         motionScore,
@@ -128,6 +128,15 @@ export function useOnDeviceIslr(): OnDeviceIslrHook {
         latencyMs,
         ACTIVE_ISLR_MODEL.outputType === 'logits'
       );
+
+      console.info(
+        `[ISLR] inference=${latencyMs}ms frames=${frames.length} handRatio=${handPresentRatio.toFixed(2)} motion=${motionScore.toFixed(4)} ` +
+          (evaluation.accepted
+            ? `PASS=${evaluation.prediction.label}(${(evaluation.prediction.confidence * 100).toFixed(1)}%)`
+            : `REJECT=${evaluation.reason}(best=${evaluation.bestGuess?.label ?? 'none'}:${(evaluation.confidence * 100).toFixed(1)}%)`)
+      );
+
+      return evaluation;
     },
     [tflite]
   );

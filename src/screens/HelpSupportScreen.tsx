@@ -39,7 +39,7 @@ export default function HelpSupportScreen({ navigation }: any) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
-      text: "Xin chào! Mình là SignBridge AI. Bạn muốn tìm hiểu gì về Ngôn ngữ ký hiệu Mỹ (ASL), văn hóa người khiếm thính, hoặc thông tin dự án tốt nghiệp này?",
+      text: "Hello! I'm SignBridge AI. What would you like to learn about American Sign Language (ASL), Deaf culture, or using SignBridge?",
       sender: 'ai',
       timestamp: new Date()
     }
