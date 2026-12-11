@@ -3,6 +3,7 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 
 export const navigationRef = createNavigationContainerRef();
@@ -53,6 +54,7 @@ function LoadingScreen() {
 }
 
 function MainTabNavigator() {
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -71,13 +73,13 @@ function MainTabNavigator() {
         tabBarInactiveTintColor: '#9CA3AF',
         tabBarStyle: {
           position: 'absolute',
-          bottom: TAB_BAR_BOTTOM,
+          bottom: Math.max(insets.bottom, TAB_BAR_BOTTOM),
           left: 16,
           right: 16,
           height: TAB_BAR_HEIGHT,
           backgroundColor: 'transparent',
           borderTopWidth: 0,
-          elevation: 10,
+          elevation: 4,
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 6 },
           shadowOpacity: 0.1,

@@ -36,63 +36,118 @@ Your behavior guidelines:
 4. Respond in the language the user speaks to you (Vietnamese or English).
 5. If the user asks questions unrelated to ASL, deaf culture, or this application, politely remind them that you are an ASL learning assistant and guide them back to ASL topics.`;
 
-  // Convert history to OpenAI message format
-  const messages = [
-    { role: 'system', content: systemInstructionText },
-    ...history.map(h => ({
-      role: h.role === 'model' ? 'assistant' : 'user',
-      content: h.parts?.[0]?.text || ''
-    })),
-    { role: 'user', content: prompt }
-  ];
-
   try {
-    // OpenRouter completions endpoint
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const isOpenRouterKey = apiKey.startsWith('sk-or-');
+
+    if (isOpenRouterKey) {
+      const messages = [
+        { role: 'system', content: systemInstructionText },
+        ...history.map(h => ({
+          role: h.role === 'model' ? 'assistant' : 'user',
+          content: h.parts?.[0]?.text || ''
+        })),
+        { role: 'user', content: prompt }
+      ];
+
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          'HTTP-Referer': 'https://github.com/anonymous/SignBridgeApp',
+          'X-Title': 'SignBridge App',
+        },
+        body: JSON.stringify({
+          model: 'google/gemini-2.5-flash',
+          messages,
+          temperature: 0.7,
+          max_tokens: 800,
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        console.warn('[OpenRouter API Error Response]', errText);
+        let errMsg = `HTTP error! status: ${response.status}`;
+        try {
+          const parsed = JSON.parse(errText);
+          if (parsed.error?.message) {
+            errMsg = parsed.error.message;
+          }
+        } catch (_) {}
+        throw new Error(errMsg);
+      }
+
+      const data = await response.json();
+      const candidateText = data.choices?.[0]?.message?.content;
+      if (!candidateText) {
+        throw new Error('Invalid response structure from OpenRouter API');
+      }
+      return candidateText;
+    }
+
+    // Direct Google Gemini REST API (Free Tier via Google AI Studio: gemini-3.5-flash-lite)
+    const contents = [
+      ...history
+        .filter(h => h.parts?.[0]?.text)
+        .map(h => ({
+          role: h.role === 'model' ? 'model' : 'user',
+          parts: [{ text: h.parts[0].text }],
+        })),
+      { role: 'user', parts: [{ text: prompt }] },
+    ];
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-        'HTTP-Referer': 'https://github.com/anonymous/SignBridgeApp',
-        'X-Title': 'SignBridge App',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
-        messages,
-        temperature: 0.7,
-        max_tokens: 800,
+        systemInstruction: {
+          parts: [{ text: systemInstructionText }],
+        },
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 800,
+        },
       }),
     });
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error('[OpenRouter API Error Response]', errText);
-      let errMsg = `HTTP error! status: ${response.status}`;
+      console.warn('[Gemini API Error Response]', errText);
+      let errMsg = `HTTP ${response.status}`;
       try {
         const parsed = JSON.parse(errText);
         if (parsed.error?.message) {
-          errMsg = parsed.error.message;
+          errMsg = `${response.status}: ${parsed.error.message}`;
         }
       } catch (_) {}
       throw new Error(errMsg);
     }
 
     const data = await response.json();
-    const candidateText = data.choices?.[0]?.message?.content;
+    const candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!candidateText) {
-      throw new Error('Invalid response structure from OpenRouter API');
+      throw new Error('Invalid response structure from Gemini API');
     }
 
     return candidateText;
   } catch (error: any) {
-    console.error('[AI Service] Error calling OpenRouter:', error);
+    console.warn('[AI Service] Error calling AI provider:', error);
     const msg = error.message || '';
-    if (msg.includes('429') || msg.includes('limit') || msg.includes('credits') || msg.includes('payment')) {
-      return "⚠️ [Lỗi Hạn Mức OpenRouter]\nTài khoản OpenRouter của bạn đã hết hạn mức hoặc hết số dư (credits).\nVui lòng kiểm tra lại tài khoản hoặc nạp thêm tín dụng tại https://openrouter.ai/.";
+    const lowerMsg = msg.toLowerCase();
+    if (lowerMsg.includes('expired')) {
+      return "⚠️ [API Key Expired]\nYour AI API key has expired.\nPlease generate a new key, update EXPO_PUBLIC_GEMINI_API_KEY in .env, and restart Metro with --clear.";
     }
-    if (msg.includes('401') || msg.includes('API key') || msg.includes('Unauthorized')) {
-      return "⚠️ [Lỗi Xác Thực OpenRouter]\nAPI Key của OpenRouter không hợp lệ hoặc đã bị vô hiệu hóa.\nVui lòng kiểm tra lại cấu hình EXPO_PUBLIC_GEMINI_API_KEY trong file .env.";
+    if (msg.includes('429') || lowerMsg.includes('quota') || lowerMsg.includes('limit') || lowerMsg.includes('credits')) {
+      return "⚠️ [AI API Rate Limit]\nFree tier quota or rate limit reached (429). Please wait a moment or check your API key quota.";
     }
-    return `Xin lỗi, Trợ lý AI đang gặp sự cố kết nối: ${msg}. Vui lòng kiểm tra kết nối mạng hoặc khóa API của bạn.`;
+    if (msg.includes('401') || msg.includes('403') || lowerMsg.includes('api key') || lowerMsg.includes('unauthorized') || lowerMsg.includes('permission')) {
+      return "⚠️ [AI API Auth Error]\nInvalid or unauthorized API key.\nPlease verify EXPO_PUBLIC_GEMINI_API_KEY in your .env file.";
+    }
+    return `Sorry, the AI Assistant encountered a connection issue: ${msg}. Please check your network or API key.`;
   }
 }

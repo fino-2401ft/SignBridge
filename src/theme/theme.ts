@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const COLORS = {
   primary: '#2DC7FF',
   primaryContainer: '#00506A', // from on-primary-container
@@ -99,33 +101,53 @@ export const BORDER_RADIUS = {
 };
 
 export const SHADOWS = {
-  glass: {
-    shadowColor: '#2DC7FF',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 30,
-    elevation: 5,
-  },
-  soft: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  sm: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  md: {
-    shadowColor: '#2DC7FF',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    elevation: 6,
-  },
+  glass: Platform.select({
+    android: {
+      shadowColor: '#64748B',
+      elevation: 2,
+    },
+    default: {
+      shadowColor: '#2DC7FF',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.08,
+      shadowRadius: 20,
+    },
+  }),
+  soft: Platform.select({
+    android: {
+      shadowColor: '#64748B',
+      elevation: 2,
+    },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+    },
+  }),
+  sm: Platform.select({
+    android: {
+      shadowColor: '#64748B',
+      elevation: 1,
+    },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 5,
+    },
+  }),
+  md: Platform.select({
+    android: {
+      shadowColor: '#64748B',
+      elevation: 3,
+    },
+    default: {
+      shadowColor: '#2DC7FF',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.1,
+      shadowRadius: 14,
+    },
+  }),
 };
 

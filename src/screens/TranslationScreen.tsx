@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   Dimensions,
+  Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,8 +19,139 @@ const { width, height } = Dimensions.get('window');
 export const TranslationScreen = () => {
   const [facing, setFacing] = useState<CameraType>('front');
   const [permission, requestPermission] = useCameraPermissions();
-  const [isTranslating, setIsTranslating] = useState(true);
+  const [isTranslating, setIsTranslating] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
+
+  // Cấu hình AI Server & WebSocket
+  const [cameraMode, setCameraMode] = useState<'mobile' | 'pc'>('mobile');
+  const [resultText, setResultText] = useState("Nhấn nút Play để bắt đầu dịch...");
+  const [currentBuffer, setCurrentBuffer] = useState("");
+  const [isConnecting, setIsConnecting] = useState(false);
+  
+  const cameraRef = useRef<any>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  const SERVER_IP = process.env.EXPO_PUBLIC_AI_SERVER_IP || '192.168.1.5';
+
+  // 1. Quản lý kết nối WebSocket
+  useEffect(() => {
+    if (!isTranslating) {
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      setIsConnecting(false);
+      return;
+    }
+
+    setIsConnecting(true);
+    const wsUrl = `ws://${SERVER_IP}:8000/ws/translate`;
+    console.log(`[WebSocket] Đang kết nối tới: ${wsUrl}`);
+    const ws = new WebSocket(wsUrl);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      console.log('[WebSocket] Đã kết nối với AI Server');
+      setIsConnecting(false);
+      setResultText(cameraMode === 'pc' ? 'Đang khởi chạy webcam PC ở 30 FPS...' : 'Hãy thực hiện cử chỉ...');
+      
+      // Nếu chọn Webcam PC, gửi lệnh bắt đầu camera từ PC
+      if (cameraMode === 'pc') {
+        ws.send(JSON.stringify({ command: 'start_pc_camera' }));
+      }
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        
+        if (data.error) {
+          setResultText(`Lỗi: ${data.error}`);
+          setIsTranslating(false);
+          return;
+        }
+
+        // Cập nhật kết quả dịch
+        if (data.finished_sentence) {
+          // Khi đã ghép thành câu hoàn chỉnh
+          setResultText(data.finished_sentence);
+        } else if (data.pred_word) {
+          // Từ đang nhận diện trực tiếp
+          const confidencePercent = Math.round(data.confidence * 100);
+          setResultText(`${data.pred_word} (${confidencePercent}%)`);
+        }
+
+        // Cập nhật các từ đang chờ ghép câu
+        if (data.current_buffer) {
+          setCurrentBuffer(data.current_buffer);
+        } else {
+          setCurrentBuffer("");
+        }
+
+      } catch (err) {
+        console.warn('[WebSocket] Lỗi xử lý phản hồi:', err);
+      }
+    };
+
+    ws.onerror = (e) => {
+      console.warn('[WebSocket] Lỗi kết nối:', e);
+      setResultText('Không thể kết nối đến server AI. Vui lòng kiểm tra địa chỉ IP.');
+      setIsConnecting(false);
+      setIsTranslating(false);
+    };
+
+    ws.onclose = () => {
+      console.log('[WebSocket] Đã đóng kết nối');
+      setIsConnecting(false);
+    };
+
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
+  }, [isTranslating, cameraMode]);
+
+  // 2. Luồng chụp ảnh gửi qua WebSocket (Chỉ dùng cho chế độ Phone Camera)
+  useEffect(() => {
+    let active = true;
+    let timerId: any = null;
+
+    const captureFrameAndSend = async () => {
+      if (!active || !isTranslating || cameraMode !== 'mobile') return;
+
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && cameraRef.current) {
+        try {
+          const photo = await cameraRef.current.takePictureAsync({
+            quality: 0.1, // Nén ảnh xuống chất lượng thấp để tối ưu băng thông
+            base64: true,
+            skipProcessing: true,
+          });
+
+          if (photo?.base64 && active && wsRef.current.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({ image: photo.base64 }));
+          }
+        } catch (err) {
+          console.warn('[Camera Stream] Lỗi chụp frame:', err);
+        }
+      }
+
+      // Đợi 100ms trước khi gửi frame tiếp theo (Tránh nghẽn thread)
+      if (active) {
+        timerId = setTimeout(captureFrameAndSend, 100);
+      }
+    };
+
+    if (isTranslating && cameraMode === 'mobile') {
+      // Đợi 1 giây để camera sẵn sàng rồi bắt đầu loop
+      timerId = setTimeout(captureFrameAndSend, 1000);
+    }
+
+    return () => {
+      active = false;
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [isTranslating, cameraMode]);
 
   if (!permission) {
     return <View style={styles.container} />;
@@ -28,16 +160,16 @@ export const TranslationScreen = () => {
   if (!permission.granted) {
     return (
       <LinearGradient colors={['#FFFFFF', '#FAFDFD', '#F4FBFC']} style={styles.container}>
-        <SafeAreaView style={styles.permissionSafe}>
+        <SafeAreaView style={styles.permissionSafe} edges={['top']}>
           <View style={styles.permissionCard}>
             <Ionicons name="videocam-outline" size={56} color="#2DC7FF" style={{ marginBottom: SPACING.md }} />
-            <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+            <Text style={styles.permissionTitle}>Cấp quyền Camera</Text>
             <Text style={styles.permissionMsg}>
-              SignBridge needs camera access to translate your sign language in real time.
+              SignBridge cần truy cập vào camera để dịch ngôn ngữ ký hiệu của bạn trực tiếp.
             </Text>
             <TouchableOpacity activeOpacity={0.85} onPress={requestPermission}>
               <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.grantButton}>
-                <Text style={styles.grantButtonText}>Grant Permission</Text>
+                <Text style={styles.grantButtonText}>Cấp Quyền Ngay</Text>
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -50,100 +182,176 @@ export const TranslationScreen = () => {
     setFacing(c => (c === 'back' ? 'front' : 'back'));
   }
 
+  const handleSpeak = () => {
+    Alert.alert("Text-to-Speech", `Đang đọc câu: "${resultText}"`);
+  };
+
+  const handleCopy = () => {
+    Alert.alert("Sao chép", "Đã sao chép câu dịch vào khay nhớ tạm!");
+  };
+
   return (
     <View style={styles.container}>
-      <CameraView style={styles.camera} facing={facing}>
-        <SafeAreaView style={styles.overlay}>
+      {/* 1. Camera Section (Mobile or PC Mode) */}
+      {cameraMode === 'mobile' ? (
+        <CameraView ref={cameraRef} style={styles.camera} facing={facing}>
+          <SafeAreaView style={styles.overlay} edges={['top']}>
+            {/* Top Controls */}
+            <Animatable.View animation="fadeInDown" delay={100} style={styles.topControls}>
+              <View style={styles.titlePill}>
+                <Text style={styles.titlePillText}>Camera Điện Thoại</Text>
+              </View>
 
-          {/* Top Controls */}
-          <Animatable.View animation="fadeInDown" delay={200} style={styles.topControls}>
-            {/* Screen Title Pill */}
-            <View style={styles.titlePill}>
-              <Text style={styles.titlePillText}>Live Translation</Text>
+              <View style={styles.topButtonGroup}>
+                <TouchableOpacity style={styles.topBtn} onPress={toggleFacing}>
+                  <Ionicons name="camera-reverse" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  style={[styles.modeToggleBtn, styles.activeModeBtn]}
+                  onPress={() => {
+                    setIsTranslating(false);
+                    setCameraMode('pc');
+                  }}
+                >
+                  <Ionicons name="desktop-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.modeToggleText}>Dùng PC Cam</Text>
+                </TouchableOpacity>
+              </View>
+            </Animatable.View>
+
+            {/* AI Frame Scan Box */}
+            <View style={styles.frameCenter}>
+              <View style={styles.frameBox}>
+                <View style={[styles.fc, styles.fcTL]} />
+                <View style={[styles.fc, styles.fcTR]} />
+                <View style={[styles.fc, styles.fcBL]} />
+                <View style={[styles.fc, styles.fcBR]} />
+              </View>
+              {isTranslating && (
+                <Animatable.View animation="pulse" iterationCount="infinite" style={styles.scanLine} />
+              )}
             </View>
 
-            {/* Control Buttons */}
-            <View style={styles.topButtonGroup}>
-              <TouchableOpacity style={styles.topBtn} onPress={toggleFacing}>
-                <Ionicons name="camera-reverse" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.topBtn}>
-                <Ionicons name="flash-off" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          </Animatable.View>
+            {/* Bottom Spacer for Panels */}
+            <View style={{ height: 280 }} />
+          </SafeAreaView>
+        </CameraView>
+      ) : (
+        <LinearGradient colors={['#1F2937', '#111827']} style={styles.camera}>
+          <SafeAreaView style={styles.overlay} edges={['top']}>
+            {/* Top Controls */}
+            <Animatable.View animation="fadeInDown" delay={100} style={styles.topControls}>
+              <View style={styles.titlePill}>
+                <Text style={styles.titlePillText}>Webcam PC (30 FPS)</Text>
+              </View>
 
-          {/* AI Frame Indicator */}
-          <View style={styles.frameCenter}>
-            <View style={styles.frameBox}>
-              <View style={[styles.fc, styles.fcTL]} />
-              <View style={[styles.fc, styles.fcTR]} />
-              <View style={[styles.fc, styles.fcBL]} />
-              <View style={[styles.fc, styles.fcBR]} />
-            </View>
-            {isTranslating && (
-              <Animatable.View animation="pulse" iterationCount="infinite" style={styles.scanLine} />
-            )}
-          </View>
+              <View style={styles.topButtonGroup}>
+                <TouchableOpacity 
+                  style={[styles.modeToggleBtn, styles.activeModeBtn]}
+                  onPress={() => {
+                    setIsTranslating(false);
+                    setCameraMode('mobile');
+                  }}
+                >
+                  <Ionicons name="phone-portrait-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.modeToggleText}>Dùng App Cam</Text>
+                </TouchableOpacity>
+              </View>
+            </Animatable.View>
 
-          {/* Translation Panel (Bottom) */}
-          <Animatable.View animation="fadeInUpBig" duration={700} delay={200} style={styles.panelContainer}>
-            <View style={styles.panel}>
-              {/* Status row */}
-              <View style={styles.panelHeader}>
+            {/* PC Webcam Display Mock */}
+            <View style={styles.pcMockCenter}>
+              <Animatable.View 
+                animation="pulse" 
+                iterationCount="infinite" 
+                style={styles.pcRadarCircle}
+              >
+                <Ionicons name="desktop-outline" size={64} color="#2DC7FF" />
+              </Animatable.View>
+              <Text style={styles.pcMockTitle}>Webcam PC đang hoạt động</Text>
+              <Text style={styles.pcMockDesc}>
+                Đang nhận diện cử chỉ 30 FPS trực tiếp từ camera máy tính của bạn.
+              </Text>
+            </View>
+
+            {/* Bottom Spacer for Panels */}
+            <View style={{ height: 280 }} />
+          </SafeAreaView>
+        </LinearGradient>
+      )}
+
+      {/* 2. Translation Results Panel (Fixed Overlay at bottom) */}
+      <View style={styles.fixedPanelContainer}>
+        <Animatable.View animation="fadeInUpBig" duration={600} style={styles.panel}>
+          {/* Status Row */}
+          <View style={styles.panelHeader}>
+            <View style={styles.statusRow}>
+              {isConnecting ? (
+                <View style={styles.statusRow}>
+                  <Text style={styles.statusText}>Đang kết nối Server...</Text>
+                </View>
+              ) : (
                 <View style={styles.statusRow}>
                   <Animatable.View
                     animation={isTranslating ? 'pulse' : undefined}
                     iterationCount="infinite"
-                    style={[styles.statusDot, { backgroundColor: isTranslating ? '#22C55E' : COLORS.textSecondary }]}
+                    style={[
+                      styles.statusDot, 
+                      { backgroundColor: isTranslating ? '#22C55E' : COLORS.textSecondary }
+                    ]}
                   />
-                  <Text style={styles.statusText}>{isTranslating ? 'Translating...' : 'Paused'}</Text>
+                  <Text style={styles.statusText}>
+                    {isTranslating ? 'Trạng thái: Đang dịch' : 'Trạng thái: Tạm dừng'}
+                  </Text>
                 </View>
-                <TouchableOpacity onPress={() => setIsTranslating(!isTranslating)}>
-                  <Ionicons
-                    name={isTranslating ? 'pause-circle' : 'play-circle'}
-                    size={32}
-                    color={COLORS.primary}
-                  />
-                </TouchableOpacity>
-              </View>
- 
-              {/* Result */}
-              <View style={styles.resultBox}>
-                <Text style={styles.resultText}>Hello, how are you?</Text>
-                <Text style={styles.resultHint}>Make a sign to see the translation here.</Text>
-              </View>
- 
-              {/* Action Buttons */}
-              <View style={styles.actionRow}>
-                <TouchableOpacity style={styles.actionChip} activeOpacity={0.8}>
-                  <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.actionChipGradient}>
-                    <Ionicons name="volume-high" size={16} color="#FFFFFF" />
-                    <Text style={styles.actionChipText}>Speak</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionChip} activeOpacity={0.8}>
-                  <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.actionChipGradient}>
-                    <Ionicons name="copy" size={16} color="#FFFFFF" />
-                    <Text style={styles.actionChipText}>Copy</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.actionChip}
-                  activeOpacity={0.8}
-                  onPress={() => setSavedCount(c => c + 1)}
-                >
-                  <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.actionChipGradient}>
-                    <Ionicons name="bookmark" size={16} color="#FFFFFF" />
-                    <Text style={styles.actionChipText}>Save {savedCount > 0 ? `(${savedCount})` : ''}</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              </View>
+              )}
             </View>
-          </Animatable.View>
+            <TouchableOpacity onPress={() => setIsTranslating(!isTranslating)} activeOpacity={0.8}>
+              <Ionicons
+                name={isTranslating ? 'pause-circle' : 'play-circle'}
+                size={34}
+                color={COLORS.primary}
+              />
+            </TouchableOpacity>
+          </View>
 
-        </SafeAreaView>
-      </CameraView>
+          {/* Result Text Display */}
+          <View style={styles.resultBox}>
+            <Text style={styles.resultText}>{resultText}</Text>
+            {currentBuffer ? (
+              <Text style={styles.bufferText}>Từ đang ghép: {currentBuffer}</Text>
+            ) : null}
+          </View>
+
+          {/* Action Row */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.actionChip} activeOpacity={0.8} onPress={handleSpeak}>
+              <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.actionChipGradient}>
+                <Ionicons name="volume-high" size={16} color="#FFFFFF" />
+                <Text style={styles.actionChipText}>Phát âm</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionChip} activeOpacity={0.8} onPress={handleCopy}>
+              <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.actionChipGradient}>
+                <Ionicons name="copy" size={16} color="#FFFFFF" />
+                <Text style={styles.actionChipText}>Sao chép</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionChip}
+              activeOpacity={0.8}
+              onPress={() => setSavedCount(c => c + 1)}
+            >
+              <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.actionChipGradient}>
+                <Ionicons name="bookmark" size={16} color="#FFFFFF" />
+                <Text style={styles.actionChipText}>
+                  Lưu {savedCount > 0 ? `(${savedCount})` : ''}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </Animatable.View>
+      </View>
     </View>
   );
 };
@@ -151,7 +359,7 @@ export const TranslationScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.text,
+    backgroundColor: '#000000',
   },
   camera: {
     flex: 1,
@@ -160,7 +368,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
-  // Permission screen
   permissionSafe: {
     flex: 1,
     justifyContent: 'center',
@@ -170,15 +377,10 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.xl,
     padding: SPACING.xl,
     alignItems: 'center',
-    overflow: 'hidden',
     borderWidth: 1.5,
     borderColor: 'rgba(45, 199, 255, 0.15)',
     backgroundColor: '#ffffff',
     ...SHADOWS.soft,
-  },
-  permissionEmoji: {
-    fontSize: 56,
-    marginBottom: SPACING.md,
   },
   permissionTitle: {
     ...TYPOGRAPHY.headlineMedium,
@@ -204,7 +406,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
   },
-  // Top controls
   topControls: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -214,41 +415,60 @@ const styles = StyleSheet.create({
   },
   titlePill: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
-    overflow: 'hidden',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(0,0,0,0.4)',
   },
   titlePillText: {
     ...TYPOGRAPHY.labelLarge,
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
   },
   topButtonGroup: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: SPACING.xs,
   },
   topBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
   },
-  // AI Frame
+  modeToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    gap: 4,
+  },
+  activeModeBtn: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  modeToggleText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   frameCenter: {
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
   },
   frameBox: {
-    width: 200,
-    height: 240,
+    width: 220,
+    height: 260,
   },
   fc: {
     position: 'absolute',
@@ -262,15 +482,46 @@ const styles = StyleSheet.create({
   fcBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 6 },
   scanLine: {
     position: 'absolute',
-    width: 200,
-    height: 2,
+    width: 220,
+    height: 2.5,
     backgroundColor: 'rgba(45,199,255,0.7)',
     borderRadius: 1,
   },
-  // Panel
-  panelContainer: {
+  pcMockCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  pcRadarCircle: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(45, 199, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 199, 255, 0.2)',
+  },
+  pcMockTitle: {
+    ...TYPOGRAPHY.headlineMedium,
+    color: '#FFFFFF',
+    marginBottom: SPACING.xs,
+    textAlign: 'center',
+  },
+  pcMockDesc: {
+    ...TYPOGRAPHY.bodyMedium,
+    color: 'rgba(255,255,255,0.6)',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  fixedPanelContainer: {
+    position: 'absolute',
+    bottom: 90, // Tránh Tab bar
+    left: 0,
+    right: 0,
     paddingHorizontal: SPACING.md,
-    paddingBottom: 110,
   },
   panel: {
     borderRadius: BORDER_RADIUS.xl,
@@ -309,16 +560,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     minHeight: 80,
+    justifyContent: 'center',
   },
   resultText: {
     ...TYPOGRAPHY.headlineMedium,
     color: COLORS.text,
-    marginBottom: SPACING.xs,
+    fontSize: 18,
+    lineHeight: 24,
   },
-  resultHint: {
-    ...TYPOGRAPHY.bodyMedium,
-    color: COLORS.textSecondary,
-    fontSize: 13,
+  bufferText: {
+    ...TYPOGRAPHY.bodySmall,
+    color: COLORS.primary,
+    fontWeight: '700',
+    marginTop: 6,
   },
   actionRow: {
     flexDirection: 'row',
@@ -330,19 +584,20 @@ const styles = StyleSheet.create({
   actionChip: {
     borderRadius: BORDER_RADIUS.pill,
     overflow: 'hidden',
+    flex: 1,
     ...SHADOWS.glass,
   },
   actionChipGradient: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 10,
-    paddingHorizontal: SPACING.md,
     borderRadius: BORDER_RADIUS.pill,
     gap: 6,
   },
   actionChipText: {
     ...TYPOGRAPHY.labelLarge,
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
   },
 });

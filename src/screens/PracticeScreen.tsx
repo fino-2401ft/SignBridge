@@ -1,17 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   Dimensions,
   ActivityIndicator,
   Modal,
   FlatList,
   TouchableWithoutFeedback,
+  Alert,
 } from 'react-native';
+import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
@@ -31,10 +33,20 @@ export const PracticeScreen = () => {
   const [practiceQueue, setPracticeQueue] = useState<Sign[]>([]);
   const [currentSignIndex, setCurrentSignIndex] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
-  const [confidence, setConfidence] = useState(85);
+  const [confidence, setConfidence] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [videoModalVisible, setVideoModalVisible] = useState(false);
+
+  // Thêm Camera & WebSocket hooks
+  const [permission, requestPermission] = useCameraPermissions();
+  const [isMatched, setIsMatched] = useState(false);
+  
+  const cameraRef = useRef<any>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  const SERVER_IP = process.env.EXPO_PUBLIC_AI_SERVER_IP || '192.168.1.5';
+  const currentSign = practiceQueue[currentSignIndex] || null;
 
   // 1. Load paths and dictionary map once
   useEffect(() => {
@@ -82,6 +94,8 @@ export const PracticeScreen = () => {
         setPracticeQueue(queue);
         setCurrentSignIndex(0);
         setIsRecording(false);
+        setIsMatched(false);
+        setConfidence(0);
       } catch (err) {
         console.error('[PracticeScreen] Failed to load path lessons:', err);
       } finally {
@@ -92,18 +106,109 @@ export const PracticeScreen = () => {
     fetchLessonsAndBuildQueue();
   }, [selectedPath, signsMap]);
 
-  // 3. Confidence value micro-animation effect during simulated AI recording
+  // 3. WebSocket Connection Management
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isRecording) {
-      interval = setInterval(() => {
-        setConfidence(72 + Math.floor(Math.random() * 26));
-      }, 1000);
-    } else {
-      setConfidence(85);
+    if (!isRecording) {
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      return;
     }
-    return () => clearInterval(interval);
+
+    setIsMatched(false);
+    setConfidence(0);
+
+    const wsUrl = `ws://${SERVER_IP}:8000/ws/practice`;
+    console.log(`[Practice WS] Connecting to: ${wsUrl}`);
+    const ws = new WebSocket(wsUrl);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      console.log('[Practice WS] Connected');
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.error) {
+          console.warn('[Practice WS] Server error:', data.error);
+          return;
+        }
+
+        const scorePercent = Math.round(data.confidence * 100);
+        setConfidence(scorePercent);
+
+        if (data.matched) {
+          console.log('[Practice WS] Target word matched!');
+          setIsMatched(true);
+          setIsRecording(false); // Dừng camera loop
+
+          // Phát âm thanh hoặc rung phản hồi nếu cần thiết, rồi chuyển từ sau 1.5 giây
+          setTimeout(() => {
+            handleNext();
+          }, 1500);
+        }
+      } catch (err) {
+        console.warn('[Practice WS] Parse error:', err);
+      }
+    };
+
+    ws.onerror = (e) => {
+      console.warn('[Practice WS] Error:', e);
+      Alert.alert("Lỗi kết nối", "Không thể kết nối tới Server AI. Vui lòng kiểm tra địa chỉ IP.");
+      setIsRecording(false);
+    };
+
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
   }, [isRecording]);
+
+  // 4. Capture Frame Loop (Practice Screen)
+  useEffect(() => {
+    let active = true;
+    let timerId: any = null;
+
+    const captureAndSendFrame = async () => {
+      if (!active || !isRecording || !currentSign) return;
+
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && cameraRef.current) {
+        try {
+          const photo = await cameraRef.current.takePictureAsync({
+            quality: 0.1,
+            base64: true,
+            skipProcessing: true,
+          });
+
+          if (photo?.base64 && active && wsRef.current.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({
+              image: photo.base64,
+              target_word: currentSign.title.toLowerCase()
+            }));
+          }
+        } catch (err) {
+          console.warn('[Practice Stream] Capture error:', err);
+        }
+      }
+
+      // Gửi frame mỗi 100ms
+      if (active) {
+        timerId = setTimeout(captureAndSendFrame, 100);
+      }
+    };
+
+    if (isRecording) {
+      timerId = setTimeout(captureAndSendFrame, 1000); // Tránh camera chưa kịp mở
+    }
+
+    return () => {
+      active = false;
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [isRecording, currentSignIndex]);
 
   // Helper to check if a path is unlocked
   const isPathUnlocked = (path: LearningPath, index: number) => {
@@ -131,12 +236,13 @@ export const PracticeScreen = () => {
   };
 
   const handleNext = () => {
+    setIsMatched(false);
+    setConfidence(0);
+    setIsRecording(false);
     if (practiceQueue.length > 0) {
       setCurrentSignIndex(prev => (prev + 1) % practiceQueue.length);
     }
   };
-
-  const currentSign = practiceQueue[currentSignIndex] || null;
 
   // Render loading state
   if (loading && Object.keys(signsMap).length === 0) {
@@ -152,7 +258,7 @@ export const PracticeScreen = () => {
     <LinearGradient colors={['#FFFFFF', '#FAFDFD', '#F4FBFC']} style={styles.container}>
       <View style={styles.blobTop} />
 
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {/* Header */}
         <Animatable.View animation="fadeInDown" delay={50} style={styles.header}>
           <Text style={styles.screenTitle}>AI Practice</Text>
@@ -224,36 +330,78 @@ export const PracticeScreen = () => {
               </View>
             </Animatable.View>
 
-            {/* Bottom Half — AI Camera Feed */}
+            {/* Bottom Half — AI Camera Feed or Camera Permission */}
             <Animatable.View animation="fadeInUp" delay={200} style={styles.bottomSection}>
-              <View style={styles.cameraCard}>
-                <View style={styles.cameraSimulated}>
-                  <LinearGradient
-                    colors={['#1A2A3A', '#0F1A28']}
-                    style={StyleSheet.absoluteFillObject}
-                  />
-                  <Text style={styles.cameraHint}>📷  Live AI Camera Feed</Text>
-
-                  {/* Bounding box mock */}
-                  <View style={styles.boundingBox}>
-                    <View style={[styles.corner, styles.cornerTL]} />
-                    <View style={[styles.corner, styles.cornerTR]} />
-                    <View style={[styles.corner, styles.cornerBL]} />
-                    <View style={[styles.corner, styles.cornerBR]} />
+              <View style={[
+                styles.cameraCard,
+                isMatched && styles.cameraCardMatched,
+                isRecording && styles.cameraCardRecording
+              ]}>
+                {!permission?.granted ? (
+                  <View style={styles.cameraSimulated}>
+                    <LinearGradient
+                      colors={['#1A2A3A', '#0F1A28']}
+                      style={StyleSheet.absoluteFillObject}
+                    />
+                    <Ionicons name="videocam-off-outline" size={40} color="#FFFFFF" style={{ marginBottom: 8 }} />
+                    <Text style={styles.cameraHint}>Cần quyền truy cập Camera</Text>
+                    <TouchableOpacity 
+                      onPress={requestPermission} 
+                      style={[styles.mainButton, { marginTop: 12, paddingVertical: 8, paddingHorizontal: 16 }]}
+                    >
+                      <Text style={styles.mainButtonText}>Cấp Quyền</Text>
+                    </TouchableOpacity>
                   </View>
+                ) : (
+                  <View style={styles.cameraContainer}>
+                    <CameraView
+                      ref={cameraRef}
+                      style={StyleSheet.absoluteFill}
+                      facing="front"
+                    />
 
-                  {/* Confidence Chip */}
-                  <Animatable.View
-                    animation="pulse"
-                    iterationCount="infinite"
-                    style={styles.confidenceChip}
-                  >
-                    <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.confidenceGradient}>
-                      <Text style={styles.confLabel}>CONFIDENCE</Text>
-                      <Text style={styles.confValue}>{confidence}%</Text>
-                    </LinearGradient>
-                  </Animatable.View>
-                </View>
+                    {/* Green Overlay when matched */}
+                    {isMatched && (
+                      <Animatable.View 
+                        animation="fadeIn" 
+                        duration={300} 
+                        style={styles.matchedOverlay}
+                      >
+                        <LinearGradient
+                          colors={['rgba(34,197,94,0.15)', 'rgba(34,197,94,0.3)']}
+                          style={StyleSheet.absoluteFillObject}
+                        />
+                        <View style={styles.successPill}>
+                          <Ionicons name="checkmark-circle" size={20} color="#22C55E" />
+                          <Text style={styles.successPillText}>Đúng rồi! +10 XP</Text>
+                        </View>
+                      </Animatable.View>
+                    )}
+
+                    {/* Bounding box */}
+                    <View style={styles.boundingBox}>
+                      <View style={[styles.corner, styles.cornerTL, isMatched && styles.cornerMatched, isRecording && styles.cornerRecording]} />
+                      <View style={[styles.corner, styles.cornerTR, isMatched && styles.cornerMatched, isRecording && styles.cornerRecording]} />
+                      <View style={[styles.corner, styles.cornerBL, isMatched && styles.cornerMatched, isRecording && styles.cornerRecording]} />
+                      <View style={[styles.corner, styles.cornerBR, isMatched && styles.cornerMatched, isRecording && styles.cornerRecording]} />
+                    </View>
+
+                    {/* Confidence Chip */}
+                    <Animatable.View
+                      animation={isRecording ? "pulse" : undefined}
+                      iterationCount="infinite"
+                      style={styles.confidenceChip}
+                    >
+                      <LinearGradient 
+                        colors={isMatched ? ['#22C55E', '#16A34A'] : ['#2DC7FF', '#00A3E0']} 
+                        style={styles.confidenceGradient}
+                      >
+                        <Text style={styles.confLabel}>CONFIDENCE</Text>
+                        <Text style={styles.confValue}>{confidence}%</Text>
+                      </LinearGradient>
+                    </Animatable.View>
+                  </View>
+                )}
               </View>
             </Animatable.View>
 
@@ -267,7 +415,13 @@ export const PracticeScreen = () => {
 
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={() => setIsRecording(!isRecording)}
+                  onPress={() => {
+                    if (!permission?.granted) {
+                      requestPermission();
+                    } else {
+                      setIsRecording(!isRecording);
+                    }
+                  }}
                 >
                   <LinearGradient
                     colors={isRecording ? ['#EF4444', '#DC2626'] : ['#2DC7FF', '#00A3E0']}
@@ -282,7 +436,8 @@ export const PracticeScreen = () => {
                   style={styles.skipBtn}
                   onPress={() => {
                     setIsRecording(false);
-                    setCurrentSignIndex(0);
+                    setIsMatched(false);
+                    setConfidence(0);
                   }}
                 >
                   <Ionicons name="refresh" size={22} color={COLORS.textSecondary} />
@@ -452,7 +607,6 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.labelLarge,
     color: '#F59E0B',
   },
-  // Selector style
   selectorContainer: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
@@ -490,7 +644,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     flex: 1,
   },
-  // Top Reference Video
   topSection: {
     flex: 1.1,
     paddingHorizontal: SPACING.md,
@@ -551,7 +704,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textSecondary,
   },
-  // Bottom Camera
   bottomSection: {
     flex: 1.1,
     paddingHorizontal: SPACING.md,
@@ -566,6 +718,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     ...SHADOWS.soft,
   },
+  cameraCardRecording: {
+    borderColor: 'rgba(45, 199, 255, 0.5)',
+  },
+  cameraCardMatched: {
+    borderColor: '#22C55E',
+  },
+  cameraContainer: {
+    flex: 1,
+    overflow: 'hidden',
+    borderRadius: BORDER_RADIUS.xl,
+  },
   cameraSimulated: {
     flex: 1,
     justifyContent: 'center',
@@ -575,20 +738,48 @@ const styles = StyleSheet.create({
   },
   cameraHint: {
     ...TYPOGRAPHY.bodyMedium,
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 14,
+  },
+  matchedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  successPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: BORDER_RADIUS.pill,
+    gap: 8,
+    ...SHADOWS.soft,
+  },
+  successPillText: {
+    ...TYPOGRAPHY.labelLarge,
+    color: '#15803D',
     fontSize: 14,
   },
   boundingBox: {
     position: 'absolute',
-    width: 140,
-    height: 160,
-    justifyContent: 'space-between',
+    alignSelf: 'center',
+    top: '15%',
+    width: 150,
+    height: 180,
   },
   corner: {
     width: 20,
     height: 20,
-    borderColor: '#2DC7FF',
+    borderColor: 'rgba(255,255,255,0.5)',
     position: 'absolute',
+  },
+  cornerRecording: {
+    borderColor: '#2DC7FF',
+  },
+  cornerMatched: {
+    borderColor: '#22C55E',
   },
   cornerTL: {
     top: 0,
@@ -642,7 +833,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 20,
   },
-  // Controls bar
   controlsBar: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.xs,
@@ -685,7 +875,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
   },
-  // Modal selector styles
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

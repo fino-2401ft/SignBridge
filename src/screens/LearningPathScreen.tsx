@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
@@ -85,7 +86,7 @@ export const LearningPathScreen = () => {
       <View style={styles.blobTL} />
       <View style={styles.blobBR} />
 
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {/* Header */}
         <Animatable.View animation="fadeInDown" delay={50} style={styles.header}>
           <View>
@@ -149,7 +150,7 @@ export const LearningPathScreen = () => {
                 <View style={[styles.connector, { backgroundColor: isLocked ? COLORS.surfaceDim : COLORS.primary, opacity: isLocked ? 0.3 : 0.25 }]} />
               )}
 
-              <View style={styles.levelCardTouch}>
+              <View style={[styles.levelCardTouch, isLocked && styles.levelCardTouchLocked]}>
                 <View
                   style={[styles.levelCard, isLocked && styles.levelCardLocked]}
                 >
@@ -281,9 +282,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   title: {
     ...TYPOGRAPHY.headlineLarge,
@@ -312,19 +313,18 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   overallProgressWrapper: {
-    paddingHorizontal: SPACING.md,
-    marginBottom: SPACING.md,
+    paddingHorizontal: 16,
+    marginBottom: 12,
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
   },
   overallProgressCard: {
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
-    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 199, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
     ...SHADOWS.soft,
   },
   progressRow: {
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.pill,
   },
   scrollContent: {
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: 16,
     paddingBottom: 110,
     alignItems: 'center',
     width: '100%',
@@ -375,22 +375,26 @@ const styles = StyleSheet.create({
   },
   levelCardTouch: {
     width: '100%',
-    borderRadius: BORDER_RADIUS.xl,
-    overflow: 'hidden',
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
     ...SHADOWS.soft,
     zIndex: 1,
   },
+  levelCardTouchLocked: {
+    backgroundColor: '#F3F6F8',
+    elevation: 0,
+    shadowOpacity: 0,
+  },
   levelCard: {
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.xl,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
-    backgroundColor: '#ffffff',
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 199, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
   },
   levelCardLocked: {
-    opacity: 0.75,
-    borderColor: 'rgba(200,200,200,0.5)',
+    backgroundColor: '#F3F6F8',
+    borderColor: '#E2E8F0',
   },
 
   // Premium Header Row styles
