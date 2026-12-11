@@ -11,7 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import {
   Camera,
   useCameraDevice,
@@ -23,7 +23,7 @@ import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
 
 import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/theme';
 import { TAB_BAR_TOTAL_HEIGHT } from '../navigation/AppNavigator';
-import { LearningPath, Lesson, Sign } from '../types/data.types';
+import { CustomDeckLaunchParam, LearningPath, Lesson, Sign } from '../types/data.types';
 import { learningService } from '../services/learning.service';
 import { getSignsByCategory } from '../services/dictionary.service';
 import { enrichSign } from '../data/aslCurriculum';
@@ -74,6 +74,9 @@ function isVideoOnlyPath(path: LearningPath, signs: readonly Sign[]): boolean {
 export const PracticeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const customDeck: CustomDeckLaunchParam | undefined = route.params?.customDeck;
   const { hasPermission, requestPermission } = useCameraPermission();
   const [facing, setFacing] = useState<'front' | 'back'>('front');
   const device = useCameraDevice(facing);
@@ -226,8 +229,27 @@ export const PracticeScreen: React.FC = () => {
     [paths, progress],
   );
 
-  // Build practice queue whenever selectedPath changes
+  // Load Custom Deck queue when launched from Creator Studio
   useEffect(() => {
+    if (!customDeck || !customDeck.signIds || customDeck.signIds.length === 0) return;
+    if (Object.keys(signsMap).length === 0) return;
+
+    const customQueue: Sign[] = customDeck.signIds
+      .map((id) => signsMap[id])
+      .filter((s): s is Sign => Boolean(s));
+
+    if (customQueue.length > 0) {
+      setPracticeQueue(customQueue);
+      setCurrentSignIndex(0);
+      setPracticeState({ kind: 'idle' });
+      isRecordingSV.value = false;
+      recordedFramesRef.current = [];
+    }
+  }, [customDeck, signsMap, isRecordingSV]);
+
+  // Build practice queue whenever selectedPath changes (skipped while practicing a Custom Deck)
+  useEffect(() => {
+    if (customDeck && customDeck.signIds?.length > 0) return;
     if (!selectedPath) return;
     const preloaded = unitQueuesByPath[selectedPath.id];
     if (preloaded && preloaded.length > 0) {
@@ -537,17 +559,31 @@ export const PracticeScreen: React.FC = () => {
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         {/* Top Bar */}
         <View style={styles.headerRow}>
-          <TouchableOpacity
-            style={styles.unitPill}
-            onPress={() => setUnitModalVisible(true)}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="layers-outline" size={16} color={COLORS.primary} />
-            <Text style={styles.unitPillText} numberOfLines={1}>
-              {selectedPath?.title || 'Select Unit'}
-            </Text>
-            <Ionicons name="chevron-down" size={14} color={COLORS.textSecondary} />
-          </TouchableOpacity>
+          {customDeck ? (
+            <TouchableOpacity
+              style={[styles.unitPill, styles.customDeckPill]}
+              onPress={() => navigation.setParams({ customDeck: undefined })}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="albums-outline" size={16} color="#0284C7" />
+              <Text style={styles.unitPillText} numberOfLines={1}>
+                Deck: {customDeck.title}
+              </Text>
+              <Text style={styles.exitDeckLabel}>Exit</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.unitPill}
+              onPress={() => setUnitModalVisible(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="layers-outline" size={16} color={COLORS.primary} />
+              <Text style={styles.unitPillText} numberOfLines={1}>
+                {selectedPath?.title || 'Select Unit'}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          )}
 
           <View style={styles.statsBadge}>
             <Ionicons name="sparkles" size={14} color="#0284C7" />
@@ -1045,6 +1081,16 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.labelLarge,
     color: COLORS.text,
     flex: 1,
+  },
+  customDeckPill: {
+    borderColor: '#7DD3FC',
+    backgroundColor: '#F0F9FF',
+  },
+  exitDeckLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+    paddingLeft: 4,
   },
   statsBadge: {
     flexDirection: 'row',

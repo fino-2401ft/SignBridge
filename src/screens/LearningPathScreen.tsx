@@ -116,6 +116,23 @@ export const LearningPathScreen = () => {
               />
             </View>
           </View>
+
+          <TouchableOpacity
+            style={styles.creatorEntryCard}
+            onPress={() => navigation.navigate('CreatorStudio')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.creatorEntryIcon}>
+              <Ionicons name="albums-outline" size={20} color="#0284C7" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.creatorEntryTitle}>Creator Studio</Text>
+              <Text style={styles.creatorEntrySub}>
+                Build custom decks & practice community packs
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
         </Animatable.View>
 
         {/* Level List */}
@@ -326,6 +343,36 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(45, 199, 255, 0.2)',
     backgroundColor: '#FFFFFF',
     ...SHADOWS.soft,
+  },
+  creatorEntryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  creatorEntryIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#E0F2FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  creatorEntryTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  creatorEntrySub: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 1,
   },
   progressRow: {
     flexDirection: 'row',

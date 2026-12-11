@@ -122,3 +122,37 @@ export interface Quiz {
   questions: QuizQuestion[];
   createdAt?: any;
 }
+
+// Phase A: Creator Studio custom decks & community sharing (community_decks)
+export interface CustomExercise {
+  id: string;
+  type: 'camera_practice' | 'multiple_choice' | 'gloss_order';
+  prompt: string;
+  targetSignId: string;
+  options?: string[];        // for multiple_choice
+  glossTokens?: string[];    // for gloss_order
+}
+
+export interface CommunityDeck {
+  id: string;
+  title: string;
+  description: string;
+  authorId: string;
+  authorName: string;
+  isPublic: boolean;
+  tags: string[];            // e.g., ["Daily", "Beginner"]
+  signIds: string[];         // 3..15 signs from dictionary / ISLR-250
+  aiReadyCount: number;      // count of signIds in ISLR_LABEL_SET_LOWER
+  exercises: CustomExercise[];
+  likesCount: number;
+  likedBy: string[];
+  practiceCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CustomDeckLaunchParam {
+  deckId?: string;
+  title: string;
+  signIds: string[];
+}
