@@ -32,6 +32,16 @@
       "eas": {
         "projectId": "8e36e3d2-d4f1-4db5-b827-0ea876ab3910"
       }
-    }
+    },
+    "plugins": [
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "Allow SignBridge to access your camera for real-time on-device sign language practice and translation.",
+          "enableFrameProcessors": true
+        }
+      ],
+      "react-native-fast-tflite"
+    ]
   }
 }
