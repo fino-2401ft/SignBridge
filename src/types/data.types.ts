@@ -1,3 +1,36 @@
+export interface SignParameters {
+  handshape: string;
+  location: string;
+  movement: string;
+  nms?: string; // Non-Manual Signals (biểu cảm mặt / đầu)
+}
+
+export interface SignExampleSentence {
+  aslGloss: string;
+  vietnamese: string;
+  english: string;
+}
+
+export interface ConceptSlide {
+  title: string;
+  badge: string;
+  summary: string;
+  keyPoints: { heading: string; detail: string }[];
+  aslExample?: SignExampleSentence;
+}
+
+export interface UnitGuide {
+  pathId: string;
+  unitTitleVi: string;
+  goal: string;
+  slides: ConceptSlide[];
+  sentenceBuilderTask?: {
+    vietnamesePrompt: string;
+    correctGlossOrder: string[];
+    hint: string;
+  };
+}
+
 // Sign dictionary entry
 export interface Sign {
   id: string;
@@ -10,6 +43,11 @@ export interface Sign {
   description: string;
   keywords: string[];     // For search
   createdAt: number;
+  vietnameseMeaning?: string;
+  parameters?: SignParameters;
+  commonMistake?: string;
+  exampleSentence?: SignExampleSentence;
+  aiCameraSupported?: boolean;
 }
 
 
@@ -22,6 +60,7 @@ export interface LearningPath {
   order: number;
   totalXP: number;
   lessonCount: number;
+  unitGuide?: UnitGuide;
 }
 
 // Individual lesson inside a path

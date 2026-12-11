@@ -10,9 +10,27 @@ import { getVideoAsset } from '../../utils/videoMap';
 
 const { width } = Dimensions.get('window');
 
-interface QuizQuestion {
+export type QuizMode = 'video-to-word' | 'meaning-to-technique' | 'sentence-order';
+
+export interface TechniqueOption {
+  id: string;
+  label: string;
+  isCorrect: boolean;
+}
+
+export interface SentenceOrderTask {
+  vietnamesePrompt: string;
+  correctGlossOrder: string[];
+  shuffledGlosses: string[];
+  hint: string;
+}
+
+export interface QuizQuestion {
+  mode?: QuizMode;
   sign: Sign;           // The correct answer
   options: Sign[];      // 4 options including correct one (shuffled)
+  techniqueOptions?: TechniqueOption[];
+  sentenceTask?: SentenceOrderTask;
 }
 
 interface QuizCardProps {
@@ -30,16 +48,28 @@ const QuizCard: React.FC<QuizCardProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [answerState, setAnswerState] = useState<AnswerState>('unanswered');
   const [videoLoaded, setVideoLoaded] = useState(false);
-  
+  const [pickedIndices, setPickedIndices] = useState<number[]>([]);
+
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
+  const mode: QuizMode = question.mode || 'video-to-word';
 
   useEffect(() => {
     setSelectedId(null);
     setAnswerState('unanswered');
     setVideoLoaded(false);
+    setPickedIndices([]);
     Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
-  }, [question.sign.id]);
+  }, [questionIndex, question.sign.id, mode]);
+
+  const triggerShake = () => {
+    Animated.sequence([
+      Animated.timing(shakeAnim, { toValue: 10, duration: 60, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -10, duration: 60, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 6, duration: 60, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 60, useNativeDriver: true }),
+    ]).start();
+  };
 
   const handleSelect = (sign: Sign) => {
     if (answerState !== 'unanswered') return;
@@ -49,13 +79,7 @@ const QuizCard: React.FC<QuizCardProps> = ({
     setAnswerState(isCorrect ? 'correct' : 'wrong');
 
     if (!isCorrect) {
-      // Shake animation for wrong answer
-      Animated.sequence([
-        Animated.timing(shakeAnim, { toValue: 10, duration: 60, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: -10, duration: 60, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: 6, duration: 60, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: 0, duration: 60, useNativeDriver: true }),
-      ]).start();
+      triggerShake();
     }
 
     // Auto-advance after a short delay
@@ -63,6 +87,25 @@ const QuizCard: React.FC<QuizCardProps> = ({
       fadeAnim.setValue(0);
       onAnswer(isCorrect);
     }, 1500);
+  };
+
+  const handleSelectTechnique = (opt: TechniqueOption) => {
+    if (answerState !== 'unanswered') return;
+    setSelectedId(opt.id);
+    setAnswerState(opt.isCorrect ? 'correct' : 'wrong');
+    if (!opt.isCorrect) triggerShake();
+    setTimeout(() => {
+      fadeAnim.setValue(0);
+      onAnswer(opt.isCorrect);
+    }, 1700);
+  };
+
+  const handleCheckSentence = () => {
+    if (answerState !== 'unanswered' || !question.sentenceTask) return;
+    const picked = pickedIndices.map(i => question.sentenceTask!.shuffledGlosses[i]);
+    const isCorrect = picked.join(' ') === question.sentenceTask.correctGlossOrder.join(' ');
+    setAnswerState(isCorrect ? 'correct' : 'wrong');
+    if (!isCorrect) triggerShake();
   };
 
   const getOptionStyle = (sign: Sign) => {
@@ -94,73 +137,214 @@ const QuizCard: React.FC<QuizCardProps> = ({
       {/* Question Header */}
       <View style={styles.questionHeader}>
         <Text style={styles.questionCounter}>Question {questionIndex + 1} / {totalQuestions}</Text>
-        <Text style={styles.questionType}>Quiz</Text>
+        <Text style={styles.questionType}>
+          {mode === 'sentence-order'
+            ? 'ASL Grammar'
+            : mode === 'meaning-to-technique'
+              ? 'Sign Technique'
+              : 'Sign Recognition'}
+        </Text>
       </View>
 
-      {/* Looping Gesture Video Card */}
-      <View style={styles.videoCard}>
-        {videoSource ? (
-          <>
-            <Video
-              source={videoSource}
-              style={styles.video}
-              resizeMode={ResizeMode.COVER}
-              isLooping
-              shouldPlay
-              useNativeControls={false}
-              onLoad={() => setVideoLoaded(true)}
-            />
-            {!videoLoaded && (
-              <View style={styles.loaderWrap}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
+      {mode === 'video-to-word' && (
+        <>
+          {/* Looping Gesture Video Card */}
+          <View style={styles.videoCard}>
+            {videoSource ? (
+              <>
+                <Video
+                  source={videoSource}
+                  style={styles.video}
+                  resizeMode={ResizeMode.COVER}
+                  isLooping
+                  shouldPlay
+                  useNativeControls={false}
+                  onLoad={() => setVideoLoaded(true)}
+                />
+                {!videoLoaded && (
+                  <View style={styles.loaderWrap}>
+                    <ActivityIndicator size="large" color={COLORS.primary} />
+                  </View>
+                )}
+              </>
+            ) : (
+              <View style={styles.noVideo}>
+                <Ionicons name="videocam-off-outline" size={40} color="rgba(0,0,0,0.3)" />
+                <Text style={styles.noVideoText}>No gesture video available</Text>
               </View>
             )}
-          </>
-        ) : (
-          <View style={styles.noVideo}>
-            <Ionicons name="videocam-off-outline" size={40} color="rgba(0,0,0,0.3)" />
-            <Text style={styles.noVideoText}>No looping gesture video found</Text>
           </View>
-        )}
-      </View>
 
-      <Text style={styles.promptText}>Select the correct word for the gesture above:</Text>
+          <Text style={styles.promptText}>Select the correct sign for the gesture above:</Text>
 
-      {/* Answer Options stacked vertically for optimal mobile touch targets (Fitts' Law) */}
-      <View style={styles.optionsContainer}>
-        {question.options.map((option) => (
-          <TouchableOpacity
-            key={option.id}
-            style={[styles.optionBtn, getOptionStyle(option)]}
-            onPress={() => handleSelect(option)}
-            activeOpacity={0.85}
-            disabled={answerState !== 'unanswered'}
-          >
-            <Text style={getOptionTextStyle(option)}>{option.title}</Text>
-            
-            {selectedId !== null && option.id === question.sign.id && (
-              <Ionicons name="checkmark-circle" size={22} color="#16A34A" style={styles.optionIcon} />
+          <View style={styles.optionsContainer}>
+            {question.options.map((option) => (
+              <TouchableOpacity
+                key={option.id}
+                style={[styles.optionBtn, getOptionStyle(option)]}
+                onPress={() => handleSelect(option)}
+                activeOpacity={0.85}
+                disabled={answerState !== 'unanswered'}
+              >
+                <Text style={getOptionTextStyle(option)}>{option.title}</Text>
+
+                {selectedId !== null && option.id === question.sign.id && (
+                  <Ionicons name="checkmark-circle" size={22} color="#16A34A" style={styles.optionIcon} />
+                )}
+                {selectedId === option.id && option.id !== question.sign.id && (
+                  <Ionicons name="close-circle" size={22} color="#DC2626" style={styles.optionIcon} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
+
+      {mode === 'meaning-to-technique' && question.techniqueOptions && (
+        <>
+          <View style={styles.techniquePromptCard}>
+            <Text style={styles.techniqueBadge}>ACTIVE RECALL</Text>
+            <Text style={styles.techniqueWord}>{question.sign.title}</Text>
+            <Text style={styles.techniqueQuestion}>
+              Which handshape and movement correctly form this sign?
+            </Text>
+          </View>
+
+          <View style={styles.optionsContainer}>
+            {question.techniqueOptions.map((opt) => {
+              const btnStyle =
+                selectedId === null
+                  ? styles.optionDefault
+                  : opt.isCorrect
+                    ? styles.optionCorrect
+                    : opt.id === selectedId
+                      ? styles.optionWrong
+                      : styles.optionDimmed;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={[styles.techniqueOptionBtn, btnStyle]}
+                  onPress={() => handleSelectTechnique(opt)}
+                  activeOpacity={0.85}
+                  disabled={answerState !== 'unanswered'}
+                >
+                  <Text style={styles.techniqueOptionText}>{opt.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </>
+      )}
+
+      {mode === 'sentence-order' && question.sentenceTask && (
+        <>
+          <View style={styles.techniquePromptCard}>
+            <Text style={styles.techniqueBadge}>ASL SENTENCE BUILDER</Text>
+            <Text style={styles.sentencePromptVi}>"{question.sentenceTask.vietnamesePrompt}"</Text>
+            <Text style={styles.techniqueQuestion}>
+              Tap the ASL Gloss cards in order (Time → Topic → Action):
+            </Text>
+          </View>
+
+          {/* Answer slot */}
+          <View style={styles.sentenceTray}>
+            {pickedIndices.length === 0 ? (
+              <Text style={styles.sentencePlaceholder}>Tap the word chips below to build the sentence...</Text>
+            ) : (
+              <View style={styles.chipsWrap}>
+                {pickedIndices.map((shuffledIdx, orderIdx) => (
+                  <TouchableOpacity
+                    key={`${shuffledIdx}-${orderIdx}`}
+                    style={styles.pickedChip}
+                    disabled={answerState !== 'unanswered'}
+                    onPress={() =>
+                      setPickedIndices(prev => prev.filter((_, idx) => idx !== orderIdx))
+                    }
+                  >
+                    <Text style={styles.pickedChipText}>
+                      {question.sentenceTask!.shuffledGlosses[shuffledIdx]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             )}
-            {selectedId === option.id && option.id !== question.sign.id && (
-              <Ionicons name="close-circle" size={22} color="#DC2626" style={styles.optionIcon} />
-            )}
-          </TouchableOpacity>
-        ))}
-      </View>
+          </View>
 
-      {/* Premium feedback bar */}
+          {/* Word bank */}
+          <View style={styles.chipsWrap}>
+            {question.sentenceTask.shuffledGlosses.map((word, idx) => {
+              const used = pickedIndices.includes(idx);
+              return (
+                <TouchableOpacity
+                  key={`${word}-${idx}`}
+                  style={[styles.bankChip, used && styles.bankChipUsed]}
+                  disabled={used || answerState !== 'unanswered'}
+                  onPress={() => setPickedIndices(prev => [...prev, idx])}
+                >
+                  <Text style={[styles.bankChipText, used && styles.bankChipTextUsed]}>{word}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {answerState === 'unanswered' ? (
+            <View style={styles.sentenceActions}>
+              <TouchableOpacity
+                style={styles.clearBtn}
+                onPress={() => setPickedIndices([])}
+                disabled={pickedIndices.length === 0}
+              >
+                <Text style={styles.clearBtnText}>Reset</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.checkBtn,
+                  pickedIndices.length !== question.sentenceTask.correctGlossOrder.length && styles.checkBtnDisabled,
+                ]}
+                disabled={pickedIndices.length !== question.sentenceTask.correctGlossOrder.length}
+                onPress={handleCheckSentence}
+              >
+                <Text style={styles.checkBtnText}>Check</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.sentenceHintBox}>
+              <Text style={styles.sentenceCorrectOrder}>
+                Correct order: {question.sentenceTask.correctGlossOrder.join('  →  ')}
+              </Text>
+              <Text style={styles.sentenceHintText}>{question.sentenceTask.hint}</Text>
+              <TouchableOpacity
+                style={styles.nextAfterSentenceBtn}
+                onPress={() => {
+                  const ok = answerState === 'correct';
+                  fadeAnim.setValue(0);
+                  onAnswer(ok);
+                }}
+              >
+                <Text style={styles.checkBtnText}>Continue →</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </>
+      )}
+
+      {/* Feedback bar */}
       {answerState !== 'unanswered' && (
         <Animated.View style={[
           styles.feedback,
           answerState === 'correct' ? styles.feedbackCorrect : styles.feedbackWrong,
         ]}>
-          <Ionicons 
-            name={answerState === 'correct' ? 'checkmark-circle-outline' : 'close-circle-outline'} 
-            size={22} 
-            color={answerState === 'correct' ? '#16A34A' : '#DC2626'} 
+          <Ionicons
+            name={answerState === 'correct' ? 'checkmark-circle-outline' : 'close-circle-outline'}
+            size={22}
+            color={answerState === 'correct' ? '#16A34A' : '#DC2626'}
           />
           <Text style={[styles.feedbackText, { color: answerState === 'correct' ? '#16A34A' : '#DC2626' }]}>
-            {answerState === 'correct' ? 'Correct! Well done!' : `Wrong! The correct sign is "${question.sign.title}"`}
+            {answerState === 'correct'
+              ? 'Correct! Well done!'
+              : mode === 'sentence-order'
+                ? 'Not quite right — check the ASL grammar hint above.'
+                : `Not quite! The correct sign is "${question.sign.title}"`}
           </Text>
         </Animated.View>
       )}
@@ -170,7 +354,7 @@ const QuizCard: React.FC<QuizCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: width - SPACING.xl * 2,
+    width: '100%',
     alignSelf: 'center',
   },
   questionHeader: {
@@ -244,12 +428,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     position: 'relative',
     ...SHADOWS.sm,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   optionDefault: {
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   optionCorrect: {
     backgroundColor: 'rgba(34,197,94,0.12)',
@@ -260,9 +444,9 @@ const styles = StyleSheet.create({
     borderColor: '#EF4444',
   },
   optionDimmed: {
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    borderColor: 'rgba(230,230,230,0.5)',
-    opacity: 0.7,
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+    elevation: 0,
   },
   optionText: {
     fontFamily: 'Inter',
@@ -298,7 +482,176 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
+  techniquePromptCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(45,199,255,0.22)',
+    alignItems: 'center',
+    ...SHADOWS.soft,
+  },
+  techniqueBadge: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0284C7',
+    letterSpacing: 0.6,
+    marginBottom: 6,
+  },
+  techniqueWord: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  techniqueVi: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0284C7',
+    marginTop: 2,
+  },
+  techniqueQuestion: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: 8,
+    lineHeight: 20,
+  },
+  techniqueOptionBtn: {
+    width: '100%',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1.5,
+    ...SHADOWS.sm,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
+  },
+  techniqueOptionText: {
+    fontSize: 14,
+    color: COLORS.text,
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  sentencePromptVi: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.text,
+    textAlign: 'center',
+    marginVertical: 4,
+  },
+  sentenceTray: {
+    minHeight: 68,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderStyle: 'dashed',
+    padding: 12,
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  sentencePlaceholder: {
+    fontSize: 13,
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  pickedChip: {
+    backgroundColor: '#0284C7',
+    borderRadius: BORDER_RADIUS.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  pickedChipText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  bankChip: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: BORDER_RADIUS.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    ...SHADOWS.sm,
+  },
+  bankChipUsed: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+    elevation: 0,
+  },
+  bankChipText: {
+    color: '#0F172A',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  bankChipTextUsed: {
+    color: '#CBD5E1',
+  },
+  sentenceActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  clearBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  clearBtnText: {
+    color: '#475569',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  checkBtn: {
+    flex: 2,
+    paddingVertical: 13,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+  },
+  checkBtnDisabled: {
+    backgroundColor: '#CBD5E1',
+  },
+  checkBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  sentenceHintBox: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    gap: 8,
+  },
+  sentenceCorrectOrder: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0369A1',
+  },
+  sentenceHintText: {
+    fontSize: 13,
+    color: '#334155',
+    lineHeight: 19,
+  },
+  nextAfterSentenceBtn: {
+    paddingVertical: 12,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: '#0284C7',
+    alignItems: 'center',
+    marginTop: 4,
+  },
 });
 
-export { QuizQuestion };
 export default QuizCard;

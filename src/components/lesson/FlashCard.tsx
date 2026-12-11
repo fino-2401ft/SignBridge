@@ -58,21 +58,33 @@ const FlashCard: React.FC<FlashCardProps> = ({
     >
       <View style={styles.card}>
 
-        {/* ── Category + Difficulty row ─────────────────────── */}
+        {/* ── Category + AI Support + Difficulty row ────────────── */}
         <View style={styles.topRow}>
           <View style={styles.categoryTag}>
             <Text style={styles.categoryText}>{sign.category}</Text>
           </View>
-          <View style={[styles.diffBadge, getDifficultyStyle(sign.difficulty)]}>
-            <Text style={styles.diffText}>{sign.difficulty}</Text>
+          <View style={styles.topRightBadges}>
+            <View style={[styles.aiBadge, sign.aiCameraSupported ? styles.aiBadgeSupported : styles.aiBadgeVideoOnly]}>
+              <Ionicons
+                name={sign.aiCameraSupported ? 'videocam' : 'play-circle-outline'}
+                size={12}
+                color={sign.aiCameraSupported ? '#0284C7' : '#64748B'}
+              />
+              <Text style={[styles.aiBadgeText, { color: sign.aiCameraSupported ? '#0284C7' : '#64748B' }]}>
+                {sign.aiCameraSupported ? 'AI Camera Ready' : 'Video Guide'}
+              </Text>
+            </View>
+            <View style={[styles.diffBadge, getDifficultyStyle(sign.difficulty)]}>
+              <Text style={styles.diffText}>{sign.difficulty}</Text>
+            </View>
           </View>
         </View>
 
-        {/* ── Icon + Title ─────────────────────────────────── */}
-        <Ionicons name="school-outline" size={72} color="#2DC7FF" style={{ marginBottom: SPACING.md }} />
+        {/* ── Icon + Title ─────────────────────────────────────── */}
+        <Ionicons name="school-outline" size={44} color="#2DC7FF" style={{ marginBottom: 6 }} />
         <Text style={styles.title}>{sign.title}</Text>
 
-        {/* ── Video player (nhúng trực tiếp) ──────────────── */}
+        {/* ── Video player (inline) ───────────────────────── */}
         <View style={styles.playerWrap}>
           {hasVideo ? (
             <VideoPlayerCard
@@ -85,16 +97,61 @@ const FlashCard: React.FC<FlashCardProps> = ({
           ) : (
             <View style={styles.noVideoBox}>
               <Ionicons name="videocam-off-outline" size={28} color={COLORS.textSecondary} />
-              <Text style={styles.noVideoText}>No video found — coming soon</Text>
+              <Text style={styles.noVideoText}>Video coming soon — follow the hand guide below</Text>
             </View>
           )}
         </View>
 
-        {/* ── Ghi chú nhanh (description hint) ────────────── */}
-        {!hasVideo && (
+        {/* ── 5-Parameter ASL Breakdown ──────────────────────── */}
+        {sign.parameters ? (
+          <View style={styles.paramsBox}>
+            <View style={styles.paramsHeader}>
+              <Ionicons name="hand-left-outline" size={16} color="#0284C7" />
+              <Text style={styles.paramsTitle}>ASL Technique Guide</Text>
+            </View>
+            <View style={styles.paramRow}>
+              <Text style={styles.paramLabel}>Handshape</Text>
+              <Text style={styles.paramValue}>{sign.parameters.handshape}</Text>
+            </View>
+            <View style={styles.paramRow}>
+              <Text style={styles.paramLabel}>Location</Text>
+              <Text style={styles.paramValue}>{sign.parameters.location}</Text>
+            </View>
+            <View style={styles.paramRow}>
+              <Text style={styles.paramLabel}>Movement</Text>
+              <Text style={styles.paramValue}>{sign.parameters.movement}</Text>
+            </View>
+            {!!sign.parameters.nms && (
+              <View style={styles.paramRow}>
+                <Text style={styles.paramLabel}>Facial / NMS</Text>
+                <Text style={styles.paramValue}>{sign.parameters.nms}</Text>
+              </View>
+            )}
+          </View>
+        ) : !hasVideo ? (
           <View style={styles.descBox}>
             <Ionicons name="information-circle-outline" size={18} color={COLORS.primary} style={{ marginRight: 8 }} />
             <Text style={styles.desc}>{sign.description}</Text>
+          </View>
+        ) : null}
+
+        {/* ── Common Mistake ─────────────────────────────────── */}
+        {!!sign.commonMistake && (
+          <View style={styles.mistakeBox}>
+            <Ionicons name="warning-outline" size={16} color="#B45309" style={{ marginTop: 2 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.mistakeLabel}>Common Mistake</Text>
+              <Text style={styles.mistakeText}>{sign.commonMistake}</Text>
+            </View>
+          </View>
+        )}
+
+        {/* ── Example Sentence ───────────────────────────────── */}
+        {!!sign.exampleSentence && (
+          <View style={styles.exampleBox}>
+            <Text style={styles.exampleLabel}>ASL SENTENCE EXAMPLE</Text>
+            <Text style={styles.exampleGloss}>{sign.exampleSentence.aslGloss}</Text>
+            <Text style={styles.exampleVi}>{sign.exampleSentence.english}</Text>
           </View>
         )}
 
@@ -111,7 +168,7 @@ const FlashCard: React.FC<FlashCardProps> = ({
               color="#FFF"
             />
             <Text style={styles.doneBtnText}>
-              {isLast ? 'Completed — Start Quiz 🧠' : 'Done! Next →'}
+              {isLast ? 'Completed — Go to Quiz' : 'Completed! →'}
             </Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -151,29 +208,57 @@ function getDifficultyStyle(difficulty: string) {
 // ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   cardWrapper: {
-    width: width - SPACING.xl * 2,
+    width: '100%',
     alignSelf: 'center',
-    borderRadius: BORDER_RADIUS.xl,
-    overflow: 'hidden',
-    ...SHADOWS.md,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    ...SHADOWS.soft,
   },
   card: {
-    padding: SPACING.sm,
-    paddingTop: SPACING.md,
+    padding: 16,
+    paddingTop: 18,
     alignItems: 'center',
-    borderRadius: BORDER_RADIUS.xl,
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
-    backgroundColor: '#ffffff',
-    overflow: 'hidden',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 199, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
   },
 
-  // Top row: category + difficulty
+  // Top row: category + AI support + difficulty
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     width: '100%',
     marginBottom: SPACING.sm,
+    gap: 6,
+  },
+  topRightBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  aiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: BORDER_RADIUS.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+  },
+  aiBadgeSupported: {
+    backgroundColor: 'rgba(14,165,233,0.1)',
+    borderColor: 'rgba(14,165,233,0.3)',
+  },
+  aiBadgeVideoOnly: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+  },
+  aiBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   categoryTag: {
     backgroundColor: 'rgba(45,199,255,0.12)',
@@ -201,9 +286,103 @@ const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.headlineLarge,
     color: COLORS.text,
-    fontSize: 28,
+    fontSize: 26,
+    marginBottom: 2,
+    textAlign: 'center',
+  },
+  viMeaning: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0284C7',
     marginBottom: SPACING.sm,
     textAlign: 'center',
+  },
+
+  // ASL 5-parameter breakdown
+  paramsBox: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 8,
+  },
+  paramsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  paramsTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  paramRow: {
+    gap: 2,
+  },
+  paramLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  paramValue: {
+    fontSize: 13,
+    color: '#1E293B',
+    lineHeight: 19,
+  },
+  mistakeBox: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+    padding: 10,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  mistakeLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+    marginBottom: 2,
+  },
+  mistakeText: {
+    fontSize: 13,
+    color: '#78350F',
+    lineHeight: 18,
+  },
+  exampleBox: {
+    width: '100%',
+    backgroundColor: '#F0F9FF',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  exampleLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0369A1',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  exampleGloss: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  exampleVi: {
+    fontSize: 13,
+    color: '#334155',
   },
 
   // Video player

@@ -21,6 +21,8 @@ interface LessonCompleteProps {
   correctAnswers: number;
   totalQuestions: number;
   streakDays: number;
+  hasAiPractice?: boolean;
+  onPracticeCamera?: () => void;
   onContinue: () => void;
   onRetakeQuiz: () => void;
 }
@@ -28,7 +30,7 @@ interface LessonCompleteProps {
 const LessonComplete: React.FC<LessonCompleteProps> = ({
   pathTitle, totalLessons, xpEarned,
   correctAnswers, totalQuestions,
-  streakDays, onContinue, onRetakeQuiz,
+  streakDays, hasAiPractice, onPracticeCamera, onContinue, onRetakeQuiz,
 }) => {
   const { user } = useAuthStore();
   const { progress } = useProgressStore();
@@ -249,12 +251,20 @@ const LessonComplete: React.FC<LessonCompleteProps> = ({
 
         {/* Action buttons */}
         {passed ? (
-          <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.85}>
-            <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.continueBtnGrad}>
-              <Text style={styles.continueBtnText}>Continue Learning</Text>
-              <Ionicons name="arrow-forward" size={20} color="#FFF" />
-            </LinearGradient>
-          </TouchableOpacity>
+          <>
+            {hasAiPractice && onPracticeCamera && (
+              <TouchableOpacity style={styles.practiceBtn} onPress={onPracticeCamera} activeOpacity={0.85}>
+                <Ionicons name="videocam" size={20} color="#0284C7" />
+                <Text style={styles.practiceBtnText}>Practice with AI Camera</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.85}>
+              <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.continueBtnGrad}>
+                <Text style={styles.continueBtnText}>Continue Learning</Text>
+                <Ionicons name="arrow-forward" size={20} color="#FFF" />
+              </LinearGradient>
+            </TouchableOpacity>
+          </>
         ) : (
           <>
             <TouchableOpacity style={styles.retakeBtn} onPress={onRetakeQuiz} activeOpacity={0.85}>
@@ -275,20 +285,19 @@ const LessonComplete: React.FC<LessonCompleteProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: width - SPACING.xl * 2,
+    width: '100%',
     alignSelf: 'center',
     borderRadius: BORDER_RADIUS.xl,
-    overflow: 'hidden',
-    ...SHADOWS.md,
+    backgroundColor: '#ffffff',
+    ...SHADOWS.soft,
   },
   card: {
     padding: SPACING.md,
     alignItems: 'center',
     borderRadius: BORDER_RADIUS.xl,
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 199, 255, 0.2)',
     backgroundColor: '#ffffff',
-    overflow: 'hidden',
   },
   resultEmoji: {
     fontSize: 72,
@@ -471,6 +480,24 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
 
+  practiceBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    marginBottom: SPACING.sm,
+  },
+  practiceBtnText: {
+    color: '#0284C7',
+    fontWeight: '700',
+    fontSize: 15,
+  },
   continueBtn: {
     width: '100%',
     borderRadius: BORDER_RADIUS.pill,

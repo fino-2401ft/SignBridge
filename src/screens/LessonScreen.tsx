@@ -1,22 +1,24 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, TouchableOpacity,
+  View, Text, StyleSheet, TouchableOpacity,
   ActivityIndicator, ScrollView, Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { COLORS, SPACING, BORDER_RADIUS, SHADOWS, TYPOGRAPHY } from '../theme/theme';
-import { Lesson, Sign } from '../types/data.types';
+import { Lesson, Sign, UnitGuide } from '../types/data.types';
 import { learningService } from '../services/learning.service';
 import { getSignById } from '../services/dictionary.service';
+import { enrichSign, getUnitGuide } from '../data/aslCurriculum';
 import { useProgress } from '../hooks/useProgress';
 import FlashCard from '../components/lesson/FlashCard';
 import QuizCard, { QuizQuestion } from '../components/lesson/QuizCard';
 import LessonComplete from '../components/lesson/LessonComplete';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type Phase = 'learn' | 'quiz' | 'complete';
+type Phase = 'concept' | 'learn' | 'quiz' | 'complete';
 
 // ─── Intro Reading Slides ─────────────────────────────────────────────────────
 const INTRO_SLIDES = [
@@ -87,18 +89,70 @@ function buildQuizOptions(correct: Sign, allSigns: Sign[]): Sign[] {
   return [correct, ...shuffled].sort(() => Math.random() - 0.5);
 }
 
-function buildQuizQuestions(lessons: Lesson[], signsMap: Record<string, Sign>): QuizQuestion[] {
+function buildQuizQuestions(
+  lessons: Lesson[],
+  signsMap: Record<string, Sign>,
+  unitGuide: UnitGuide | null
+): QuizQuestion[] {
   const allSigns = Object.values(signsMap);
-  return lessons
-    .map(lesson => {
-      const sign = signsMap[lesson.signId];
-      if (!sign) return null;
-      return {
+  const questions: QuizQuestion[] = [];
+
+  lessons.forEach((lesson) => {
+    const sign = signsMap[lesson.signId];
+    if (!sign) return;
+    questions.push({
+      mode: 'video-to-word',
+      sign,
+      options: buildQuizOptions(
         sign,
-        options: buildQuizOptions(sign, allSigns.length >= 4 ? allSigns : lessons.map(l => signsMap[l.signId]).filter(Boolean) as Sign[]),
-      };
-    })
-    .filter(Boolean) as QuizQuestion[];
+        allSigns.length >= 4 ? allSigns : (lessons.map(l => signsMap[l.signId]).filter(Boolean) as Sign[])
+      ),
+    });
+  });
+
+  // Add up to 2 technique-recall questions (meaning -> handshape & movement)
+  const signsWithParams = allSigns.filter(s => !!s.parameters);
+  if (signsWithParams.length >= 4) {
+    const techTargets = [...signsWithParams].sort(() => Math.random() - 0.5).slice(0, 2);
+    techTargets.forEach((target) => {
+      const distractors = signsWithParams
+        .filter(s => s.id !== target.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      const formatTechnique = (s: Sign) =>
+        `${s.parameters!.handshape} · ${s.parameters!.movement}`;
+      const techOpts = [
+        { id: target.id, label: formatTechnique(target), isCorrect: true },
+        ...distractors.map(d => ({ id: d.id, label: formatTechnique(d), isCorrect: false })),
+      ].sort(() => Math.random() - 0.5);
+
+      questions.push({
+        mode: 'meaning-to-technique',
+        sign: target,
+        options: [],
+        techniqueOptions: techOpts,
+      });
+    });
+  }
+
+  // Add 1 ASL sentence-order builder task at the end if defined for this unit
+  if (unitGuide?.sentenceBuilderTask && allSigns.length > 0) {
+    const task = unitGuide.sentenceBuilderTask;
+    const shuffledGlosses = [...task.correctGlossOrder].sort(() => Math.random() - 0.5);
+    questions.push({
+      mode: 'sentence-order',
+      sign: allSigns[0],
+      options: [],
+      sentenceTask: {
+        vietnamesePrompt: task.vietnamesePrompt,
+        correctGlossOrder: task.correctGlossOrder,
+        shuffledGlosses,
+        hint: task.hint,
+      },
+    });
+  }
+
+  return questions;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -116,7 +170,9 @@ export const LessonScreen = () => {
   const [loading, setLoading] = useState(true);
 
   // Phase state machine
+  const unitGuide = getUnitGuide(pathId);
   const [phase, setPhase] = useState<Phase>('learn');
+  const [conceptIndex, setConceptIndex] = useState(0);
   const [learnIndex, setLearnIndex] = useState(0);
 
   // Quiz state
@@ -151,10 +207,14 @@ export const LessonScreen = () => {
         await Promise.all(
           fetchedLessons.map(async (lesson: Lesson) => {
             const sign = await getSignById(lesson.signId);
-            if (sign) map[lesson.signId] = sign;
+            if (sign) map[lesson.signId] = enrichSign(sign);
           })
         );
         setSignsMap(map);
+        if (!isIntro && unitGuide && unitGuide.slides.length > 0) {
+          setConceptIndex(0);
+          setPhase('concept');
+        }
       } catch (err) {
         console.error('LessonScreen load error:', err);
       } finally {
@@ -162,6 +222,21 @@ export const LessonScreen = () => {
       }
     })();
   }, [pathId]);
+
+  // ── Phase: Concept handlers ───────────────────────────────────────────────
+  const handleConceptNext = useCallback(() => {
+    if (unitGuide && conceptIndex < unitGuide.slides.length - 1) {
+      setConceptIndex(prev => prev + 1);
+    } else {
+      setLearnIndex(0);
+      setPhase('learn');
+    }
+  }, [unitGuide, conceptIndex]);
+
+  const handleSkipConcept = useCallback(() => {
+    setLearnIndex(0);
+    setPhase('learn');
+  }, []);
 
   // ── Phase: Learn handlers ─────────────────────────────────────────────────
   const handleLearnNext = useCallback(async () => {
@@ -189,13 +264,13 @@ export const LessonScreen = () => {
       setLearnIndex(prev => prev + 1);
     } else {
       // Build quiz questions and transition
-      const questions = buildQuizQuestions(lessons, signsMap);
+      const questions = buildQuizQuestions(lessons, signsMap, unitGuide);
       setQuizQuestions(questions);
       setQuizIndex(0);
       setCorrectCount(0);
       setPhase('quiz');
     }
-  }, [learnIndex, lessons, signsMap, isIntro, progress, completeLesson, completePath, pathId]);
+  }, [learnIndex, lessons, signsMap, unitGuide, isIntro, progress, completeLesson, completePath, pathId]);
 
   // handleOpenVideo removed — FlashCard handles video inline
 
@@ -239,19 +314,30 @@ export const LessonScreen = () => {
     navigation.goBack();
   }, [navigation]);
 
+  const handlePracticeCamera = useCallback(() => {
+    navigation.navigate('MainApp', { screen: 'Practice' });
+  }, [navigation]);
+
   const handleRetakeQuiz = useCallback(() => {
-    const questions = buildQuizQuestions(lessons, signsMap);
+    const questions = buildQuizQuestions(lessons, signsMap, unitGuide);
     setQuizQuestions(questions);
     setQuizIndex(0);
     setCorrectCount(0);
     setPhase('quiz');
-  }, [lessons, signsMap]);
+  }, [lessons, signsMap, unitGuide]);
 
   // ── Progress bar ───────────────────────────────────────────────────────────
   const getProgressPercent = () => {
     const total = isIntro ? INTRO_SLIDES.length : lessons.length;
-    if (phase === 'learn') return ((learnIndex + 1) / total) * (isIntro ? 100 : 50);
-    if (phase === 'quiz')  return 50 + ((quizIndex + 1) / (quizQuestions.length || 1)) * 50;
+    if (phase === 'concept') {
+      const slideTotal = unitGuide?.slides.length || 1;
+      return ((conceptIndex + 1) / slideTotal) * 15;
+    }
+    if (phase === 'learn') {
+      if (isIntro) return ((learnIndex + 1) / total) * 100;
+      return 15 + ((learnIndex + 1) / total) * 35;
+    }
+    if (phase === 'quiz') return 50 + ((quizIndex + 1) / (quizQuestions.length || 1)) * 50;
     return 100;
   };
 
@@ -286,7 +372,7 @@ export const LessonScreen = () => {
       <View style={styles.blobTL} />
       <View style={styles.blobBR} />
 
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         {/* ── Top Header ── */}
         <View style={styles.header}>
           <TouchableOpacity onPress={handleExit} style={styles.closeBtn}>
@@ -302,15 +388,17 @@ export const LessonScreen = () => {
                 style={[styles.progressFill, { width: `${getProgressPercent()}%` }]}
               />
             </View>
-                      {/* Phase label */}
+            {/* Phase label */}
             <Text style={styles.phaseLabel}>
               {isIntro
                 ? `${learnIndex + 1} of ${INTRO_SLIDES.length}`
-                : phase === 'learn'
-                ? `Learn ${learnIndex + 1}/${lessons.length}`
-                : phase === 'quiz'
-                ? `Quiz ${quizIndex + 1}/${quizQuestions.length}`
-                : 'Complete!'}
+                : phase === 'concept'
+                  ? `Concept ${conceptIndex + 1}/${unitGuide?.slides.length || 1}`
+                  : phase === 'learn'
+                    ? `Learn ${learnIndex + 1}/${lessons.length}`
+                    : phase === 'quiz'
+                      ? `Quiz ${quizIndex + 1}/${quizQuestions.length}`
+                      : 'Complete!'}
             </Text>
           </View>
         </View>
@@ -321,7 +409,62 @@ export const LessonScreen = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-                    {/* ── Intro Reading Mode ── */}
+          {/* ── Stage 1: Concept / Grammar Guide ── */}
+          {!isIntro && phase === 'concept' && unitGuide && unitGuide.slides[conceptIndex] && (() => {
+            const slide = unitGuide.slides[conceptIndex];
+            const isLastSlide = conceptIndex >= unitGuide.slides.length - 1;
+            return (
+              <View style={styles.introCard}>
+                <View style={styles.conceptHeaderRow}>
+                  <View style={styles.conceptBadgePill}>
+                    <Ionicons name="bulb-outline" size={14} color="#0284C7" />
+                    <Text style={styles.conceptBadgeText}>{slide.badge}</Text>
+                  </View>
+                  <TouchableOpacity onPress={handleSkipConcept} activeOpacity={0.7}>
+                    <Text style={styles.skipConceptText}>Skip →</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.conceptUnitTitle}>{unitGuide.unitTitleVi}</Text>
+                <Text style={styles.conceptGoal}>{unitGuide.goal}</Text>
+
+                <View style={styles.conceptDivider} />
+
+                <Text style={styles.conceptSlideTitle}>{slide.title}</Text>
+                <Text style={styles.conceptSummary}>{slide.summary}</Text>
+
+                {slide.keyPoints.map((kp, idx) => (
+                  <View key={idx} style={styles.introSection}>
+                    <View style={[styles.introSectionBar, { backgroundColor: COLORS.primary }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.introSectionHeading}>{kp.heading}</Text>
+                      <Text style={styles.introSectionText}>{kp.detail}</Text>
+                    </View>
+                  </View>
+                ))}
+
+                {!!slide.aslExample && (
+                  <View style={styles.conceptExampleBox}>
+                    <Text style={styles.conceptExampleLabel}>EXAMPLE</Text>
+                    <Text style={styles.conceptExampleGloss}>{slide.aslExample.aslGloss}</Text>
+                    <Text style={styles.conceptExampleVi}>{slide.aslExample.english}</Text>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.introNextBtn, { backgroundColor: COLORS.primary }]}
+                  onPress={handleConceptNext}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.introNextBtnText}>
+                    {isLastSlide ? 'Start Vocabulary →' : 'Next →'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })()}
+
+          {/* ── Intro Reading Mode ── */}
           {isIntro && phase === 'learn' && (() => {
             const slide = INTRO_SLIDES[learnIndex];
             return (
@@ -379,6 +522,8 @@ export const LessonScreen = () => {
               correctAnswers={correctCount}
               totalQuestions={quizQuestions.length}
               streakDays={progress?.streakDays || 0}
+              hasAiPractice={Object.values(signsMap).some(s => !!s.aiCameraSupported)}
+              onPracticeCamera={handlePracticeCamera}
               onContinue={handleContinue}
               onRetakeQuiz={handleRetakeQuiz}
             />
@@ -410,10 +555,10 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
-    gap: SPACING.md,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 12,
   },
   closeBtn: { padding: 4 },
   progressContainer: { flex: 1 },
@@ -433,16 +578,16 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.lg,
-    paddingBottom: SPACING.xxl,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingBottom: 32,
   },
 
   // ── Intro Slide Styles ────────────────────────────────────────────────────
   introCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.lg,
+    borderRadius: 20,
+    padding: 20,
     borderWidth: 1.5,
     borderColor: 'rgba(45,199,255,0.12)',
     ...SHADOWS.soft,
@@ -502,5 +647,85 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 15,
+  },
+  conceptHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  conceptBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F0F9FF',
+    borderRadius: BORDER_RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  conceptBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  skipConceptText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  conceptUnitTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0284C7',
+    marginBottom: 2,
+  },
+  conceptGoal: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 19,
+  },
+  conceptDivider: {
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 14,
+  },
+  conceptSlideTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: 6,
+  },
+  conceptSummary: {
+    fontSize: 14,
+    color: '#475569',
+    lineHeight: 21,
+    marginBottom: 14,
+  },
+  conceptExampleBox: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    marginTop: 4,
+  },
+  conceptExampleLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0369A1',
+    letterSpacing: 0.5,
+    marginBottom: 3,
+  },
+  conceptExampleGloss: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  conceptExampleVi: {
+    fontSize: 13,
+    color: '#334155',
   },
 });
