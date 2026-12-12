@@ -44,10 +44,10 @@ import AIChatScreen from '../screens/HelpSupportScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-// Height of the floating tab bar + its bottom margin + extra breathing room
-export const TAB_BAR_HEIGHT = 54;
-export const TAB_BAR_BOTTOM = 10;
-export const TAB_BAR_TOTAL_HEIGHT = TAB_BAR_HEIGHT + TAB_BAR_BOTTOM + 6;
+// Docked 5-tab navigation geometry (screen views end cleanly above the bar)
+export const TAB_BAR_HEIGHT = 58;
+export const TAB_BAR_BOTTOM = 0;
+export const TAB_BAR_TOTAL_HEIGHT = 0;
 
 function LoadingScreen() {
   return (
@@ -69,51 +69,35 @@ function MainTabNavigator() {
           else if (route.name === 'Learn') iconName = focused ? 'map' : 'map-outline';
           else if (route.name === 'Practice') iconName = focused ? 'videocam' : 'videocam-outline';
           else if (route.name === 'Translate') iconName = focused ? 'scan' : 'scan-outline';
-          else if (route.name === 'Dictionary') iconName = focused ? 'book' : 'book-outline';
           else if (route.name === 'Profile') iconName = focused ? 'person' : 'person-outline';
-          return <Ionicons name={iconName} size={focused ? 20 : 18} color={color} />;
+          return <Ionicons name={iconName} size={focused ? 22 : 20} color={color} />;
         },
         tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarInactiveTintColor: '#64748B',
         tabBarStyle: {
-          position: 'absolute',
-          bottom: Math.max(insets.bottom, TAB_BAR_BOTTOM),
-          left: 16,
-          right: 16,
-          height: TAB_BAR_HEIGHT,
-          backgroundColor: 'transparent',
-          borderTopWidth: 0,
-          elevation: 4,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.1,
-          shadowRadius: 12,
-          paddingBottom: 0,
-          paddingTop: 0,
+          height: TAB_BAR_HEIGHT + Math.max(insets.bottom, 8),
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 1,
+          borderTopColor: '#E2E8F0',
+          elevation: 8,
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 8,
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingTop: 6,
         },
-        tabBarBackground: () => (
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: '#ffffff',
-              borderRadius: 24,
-              overflow: 'hidden',
-              borderWidth: 1.5,
-              borderColor: 'rgba(45, 199, 255, 0.15)',
-            }}
-          />
-        ),
         tabBarItemStyle: {
           paddingVertical: 2,
         },
         tabBarLabelStyle: {
           fontFamily: 'Inter',
-          fontSize: 8.5,
+          fontSize: 10.5,
           fontWeight: '600',
-          marginTop: 1,
+          marginTop: 2,
         },
         tabBarIconStyle: {
-          marginTop: 2,
+          marginTop: 1,
         },
       })}
     >
@@ -121,7 +105,6 @@ function MainTabNavigator() {
       <Tab.Screen name="Learn" component={LearningPathScreen} />
       <Tab.Screen name="Practice" component={PracticeScreen} />
       <Tab.Screen name="Translate" component={TranslationScreen} />
-      <Tab.Screen name="Dictionary" component={DictionaryScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -201,6 +184,7 @@ export default function AppNavigator() {
           // Authenticated routes
           <>
             <Stack.Screen name="MainApp" component={MainTabNavigator} />
+            <Stack.Screen name="Dictionary" component={DictionaryScreen} />
             <Stack.Screen name="Lesson" component={LessonScreen} />
             <Stack.Screen name="FlashCardReview" component={FlashCardReviewScreen} />
             <Stack.Screen name="LessonSummary" component={LessonSummaryScreen} />

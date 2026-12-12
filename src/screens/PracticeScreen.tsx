@@ -22,7 +22,7 @@ import {
 import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
 
 import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/theme';
-import { TAB_BAR_TOTAL_HEIGHT } from '../navigation/AppNavigator';
+import { useCameraDevices } from 'react-native-vision-camera';
 import { CustomDeckLaunchParam, LearningPath, Lesson, Sign } from '../types/data.types';
 import { learningService } from '../services/learning.service';
 import { getSignsByCategory } from '../services/dictionary.service';
@@ -808,12 +808,7 @@ export const PracticeScreen: React.FC = () => {
         </View>
 
         {/* Bottom Controls */}
-        <View
-          style={[
-            styles.controlsBar,
-            { marginBottom: Math.max(insets.bottom, 0) + TAB_BAR_TOTAL_HEIGHT - 8 },
-          ]}
-        >
+        <View style={[styles.controlsBar, { marginBottom: 12 }]}>
           <TouchableOpacity
             style={styles.iconActionBtn}
             onPress={handleReset}

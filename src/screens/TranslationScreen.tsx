@@ -22,7 +22,6 @@ import {
 import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
 
 import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/theme';
-import { TAB_BAR_TOTAL_HEIGHT } from '../navigation/AppNavigator';
 import { FLOATS_PER_FRAME } from '../ml/islrContract';
 import { useOnDeviceIslr } from '../ml/useOnDeviceIslr';
 import { LiveCameraHud, type LiveCameraHudHandle } from '../components/camera/LiveCameraHud';
@@ -606,12 +605,7 @@ export const TranslationScreen: React.FC = () => {
         </View>
 
         {/* Bottom Translation Panel */}
-        <View
-          style={[
-            styles.transcriptPanel,
-            { marginBottom: Math.max(insets.bottom, 0) + TAB_BAR_TOTAL_HEIGHT - 8 },
-          ]}
-        >
+        <View style={[styles.transcriptPanel, { marginBottom: 12 }]}>
           <View style={styles.statusHeader}>
             <View style={styles.statusLeft}>
               <View

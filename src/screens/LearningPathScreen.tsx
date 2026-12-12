@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
@@ -9,6 +9,7 @@ import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/th
 import { LearningPath } from '../types/data.types';
 import { learningService } from '../services/learning.service';
 import { useProgress } from '../hooks/useProgress';
+import { ILLUSTRATIONS } from '../assets/illustrations';
 
 const getPathIcon = (pathId: string): keyof typeof Ionicons.glyphMap => {
   const id = pathId.toLowerCase();
@@ -22,6 +23,7 @@ const getPathIcon = (pathId: string): keyof typeof Ionicons.glyphMap => {
 
 export const LearningPathScreen = () => {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const { progress, loading: progressLoading } = useProgress();
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export const LearningPathScreen = () => {
     // Only translate if it's clearly a Vietnamese string
     if (t.includes('bảng chữ cái')) return 'ASL Alphabet';
     if (t.includes('chào hỏi') || t.includes('greeting')) return 'Greetings & Meetings';
-    if (t.includes('giao tiếp') || t.includes('essential')) return 'Essential Communication';
+    if (t.includes('giao tiếp')) return 'Essential Communication';
     if (t.includes('màu sắc')) return 'ASL Colors';
     if (t.includes('chữ số')) return 'ASL Numbers';
     if (t.includes('cuộc sống') || t.includes('hàng ngày')) return 'Daily Life';
@@ -89,14 +91,23 @@ export const LearningPathScreen = () => {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {/* Header */}
         <Animatable.View animation="fadeInDown" delay={50} style={styles.header}>
-          <View>
+          <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.title}>Learning Path</Text>
             <Text style={styles.subtitle}>{completedPathsCount} of {totalPaths} units completed</Text>
           </View>
-          {/* XP Badge */}
-          <View style={styles.xpBadge}>
-            <Ionicons name="star" size={16} color="#2DC7FF" style={{ marginRight: 6 }} />
-            <Text style={styles.xpText}>{progress?.totalXP || 0} XP</Text>
+          <View style={styles.headerRight}>
+            <TouchableOpacity
+              style={styles.dictPillBtn}
+              onPress={() => navigation.navigate('Dictionary')}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="book-outline" size={16} color="#0284C7" />
+              <Text style={styles.dictPillText}>Dictionary</Text>
+            </TouchableOpacity>
+            <View style={styles.xpBadge}>
+              <Ionicons name="star" size={15} color="#2DC7FF" style={{ marginRight: 5 }} />
+              <Text style={styles.xpText}>{progress?.totalXP || 0} XP</Text>
+            </View>
           </View>
         </Animatable.View>
 
@@ -123,15 +134,15 @@ export const LearningPathScreen = () => {
               onPress={() => navigation.navigate('CreatorStudio')}
               activeOpacity={0.85}
             >
-              <View style={styles.creatorEntryIcon}>
-                <Ionicons name="albums-outline" size={19} color="#0284C7" />
+              <Image source={ILLUSTRATIONS.studioHub} style={styles.hubThumb} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.creatorEntryTitle} numberOfLines={1}>
+                  Creator Studio
+                </Text>
+                <Text style={styles.creatorEntrySub} numberOfLines={2}>
+                  Build custom ASL decks
+                </Text>
               </View>
-              <Text style={styles.creatorEntryTitle} numberOfLines={1}>
-                Creator Studio
-              </Text>
-              <Text style={styles.creatorEntrySub} numberOfLines={1}>
-                Custom ASL decks
-              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -139,21 +150,24 @@ export const LearningPathScreen = () => {
               onPress={() => navigation.navigate('RoleplayHub')}
               activeOpacity={0.85}
             >
-              <View style={[styles.creatorEntryIcon, { backgroundColor: '#ECFDF5' }]}>
-                <Ionicons name="chatbubbles-outline" size={19} color="#059669" />
+              <Image source={ILLUSTRATIONS.roleplayCoffee} style={styles.hubThumb} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.creatorEntryTitle} numberOfLines={1}>
+                  Roleplay Studio
+                </Text>
+                <Text style={styles.creatorEntrySub} numberOfLines={2}>
+                  Dialogues & AI Tutor
+                </Text>
               </View>
-              <Text style={styles.creatorEntryTitle} numberOfLines={1}>
-                Roleplay Studio
-              </Text>
-              <Text style={styles.creatorEntrySub} numberOfLines={1}>
-                Dialogues & AI Tutor
-              </Text>
             </TouchableOpacity>
           </View>
         </Animatable.View>
 
         {/* Level List */}
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 12) + 24 }]}
+          showsVerticalScrollIndicator={false}
+        >
           {paths.map((path, index) => {
             const isCompleted = progress?.completedPaths?.includes(path.id);
             let isLocked = false;
@@ -330,11 +344,32 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dictPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  dictPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
   xpBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: BORDER_RADIUS.pill,
     overflow: 'hidden',
     borderWidth: 1.5,
@@ -368,13 +403,22 @@ const styles = StyleSheet.create({
   },
   hubCard: {
     flex: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 11,
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    gap: 4,
+    gap: 10,
+    ...SHADOWS.soft,
+  },
+  hubThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#F0F9FF',
   },
   creatorEntryIcon: {
     width: 34,
@@ -420,7 +464,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 110,
+    paddingBottom: 28,
     alignItems: 'center',
     width: '100%',
   },

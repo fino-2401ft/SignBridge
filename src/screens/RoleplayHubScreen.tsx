@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+
+import { ROLEPLAY_THUMBNAILS } from '../assets/illustrations';
 
 import { ROLEPLAY_SCENARIOS, RoleplayScenario } from '../data/roleplayScenarios';
 import { getSignsByCategory } from '../services/dictionary.service';
@@ -120,9 +123,17 @@ export const RoleplayHubScreen: React.FC = () => {
           return (
             <View key={scenario.id} style={styles.card}>
               <View style={styles.cardHeaderRow}>
-                <View style={styles.iconBox}>
-                  <Ionicons name={scenario.iconName} size={22} color="#0284C7" />
-                </View>
+                {ROLEPLAY_THUMBNAILS[scenario.id] ? (
+                  <Image
+                    source={ROLEPLAY_THUMBNAILS[scenario.id]}
+                    style={styles.scenarioThumb}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={styles.iconBox}>
+                    <Ionicons name={scenario.iconName} size={22} color="#0284C7" />
+                  </View>
+                )}
 
                 <View style={{ flex: 1 }}>
                   <View style={styles.titleRow}>
@@ -345,12 +356,20 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 64,
+    height: 64,
+    borderRadius: 14,
     backgroundColor: '#E0F2FE',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  scenarioThumb: {
+    width: 64,
+    height: 64,
+    borderRadius: 14,
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   titleRow: {
     flexDirection: 'row',

@@ -8,7 +8,7 @@ import {
   Dimensions,
   Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
@@ -16,24 +16,26 @@ import { useAuthStore } from '../store/authStore';
 import { useProgress } from '../hooks/useProgress';
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
 import { learningService } from '../services/learning.service';
+import { ILLUSTRATIONS } from '../assets/illustrations';
 
 const { width } = Dimensions.get('window');
 const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80';
 
 const QUICK_ACTIONS = [
-  { id: '1', icon: 'videocam' as const, label: 'AI Practice', color: '#2DC7FF', bg: 'rgba(45,199,255,0.12)', screen: 'Practice' },
-  { id: '2', icon: 'book' as const, label: 'Dictionary', color: '#00B4F5', bg: 'rgba(0,180,245,0.12)', screen: 'Dictionary' },
-  { id: '3', icon: 'map' as const, label: 'Learning Path', color: '#0EA5E9', bg: 'rgba(14,165,233,0.12)', screen: 'Learn' },
-  { id: '4', icon: 'language' as const, label: 'Translation', color: '#38BDF8', bg: 'rgba(56,189,248,0.12)', screen: 'Translation' },
+  { id: '1', icon: 'book' as const, label: 'Dictionary', subtitle: 'Browse ASL signs', color: '#0284C7', bg: '#E0F2FE', screen: 'Dictionary' },
+  { id: '2', icon: 'videocam' as const, label: 'AI Practice', subtitle: 'Live camera coach', color: '#0EA5E9', bg: '#E0F7FF', screen: 'Practice' },
+  { id: '3', icon: 'chatbubbles' as const, label: 'Roleplay', subtitle: 'Real-world dialogs', color: '#059669', bg: '#ECFDF5', screen: 'RoleplayHub' },
+  { id: '4', icon: 'scan' as const, label: 'Translate', subtitle: 'Sign to text live', color: '#6366F1', bg: '#EEF2FF', screen: 'Translate' },
 ];
 
 const DAILY_SIGNS = [
-  { id: '1', iconName: 'hand-left-outline' as const, word: 'Hello', category: 'Greetings' },
-  { id: '2', iconName: 'heart-outline' as const, word: 'Thank You', category: 'Polite' },
-  { id: '3', iconName: 'happy-outline' as const, word: 'Peace', category: 'Basics' },
+  { id: '1', iconName: 'hand-left-outline' as const, word: 'Hello', category: 'Greetings', accent: '#0EA5E9', tint: '#E0F2FE' },
+  { id: '2', iconName: 'heart-outline' as const, word: 'Thank You', category: 'Polite', accent: '#10B981', tint: '#ECFDF5' },
+  { id: '3', iconName: 'water-outline' as const, word: 'Water', category: 'Daily Life', accent: '#0284C7', tint: '#F0F9FF' },
 ];
 
 export default function HomeScreen({ navigation }: any) {
+  const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
   const { progress } = useProgress();
   const [paths, setPaths] = useState<any[]>([]);
@@ -64,7 +66,7 @@ export default function HomeScreen({ navigation }: any) {
     const t = title.toLowerCase();
     if (t.includes('bảng chữ cái') || t.includes('alphabet')) return 'ASL Alphabet';
     if (t.includes('chào hỏi') || t.includes('greeting')) return 'Greetings & Meetings';
-    if (t.includes('giao tiếp') || t.includes('essential')) return 'Essential Comm';
+    if (t.includes('giao tiếp')) return 'Essential Comm';
     if (t.includes('màu sắc') || t.includes('color')) return 'ASL Colors';
     if (t.includes('chữ số') || t.includes('number')) return 'ASL Numbers';
     return title;
@@ -83,7 +85,7 @@ export default function HomeScreen({ navigation }: any) {
 
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 12) + 24 }]}
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
@@ -160,28 +162,45 @@ export default function HomeScreen({ navigation }: any) {
             </Animatable.View>
           )}
 
-          {/* Progress Card */}
+          {/* Hero Progress Card */}
           <Animatable.View animation="fadeInUp" delay={150}>
             <View style={styles.progressCard}>
-              <View style={styles.progressCardInner}>
-                <View style={styles.progressTop}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.progressTitle}>Level {level}</Text>
-                    <Text style={styles.progressSubtitle}>{xp} Total XP — {xpToNextLevel} to next lvl</Text>
+              <LinearGradient
+                colors={['#FFFFFF', '#F0F9FF']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.progressCardInner}
+              >
+                <View style={styles.heroRow}>
+                  <View style={styles.heroLeft}>
+                    <View style={styles.streakRow}>
+                      <View style={styles.levelPill}>
+                        <Text style={styles.levelPillText}>Level {level}</Text>
+                      </View>
+                      <View style={styles.streakBadge}>
+                        <Ionicons name="flame" size={14} color="#F97316" style={{ marginRight: 4 }} />
+                        <Text style={styles.streakText}>{streak}d streak</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.heroTitle}>{xp} Total XP</Text>
+                    <Text style={styles.progressSubtitle}>{xpToNextLevel} XP to Level {level + 1}</Text>
+                    <View style={styles.progressBarBg}>
+                      <LinearGradient
+                        colors={['#2DC7FF', '#0284C7']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={[styles.progressBarFill, { width: `${Math.max(progressPercent, 6)}%` }]}
+                      />
+                    </View>
                   </View>
-                  <View style={styles.streakBadge}>
-                    <Ionicons name="flame" size={16} color="#F97316" style={{ marginRight: 4 }} />
-                    <Text style={styles.streakText}>{streak} days</Text>
-                  </View>
-                </View>
-                <View style={styles.progressBarBg}>
-                  <LinearGradient
-                    colors={['#2DC7FF', '#00A3E0']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={[styles.progressBarFill, { width: `${progressPercent}%` }]}
+
+                  <Image
+                    source={ILLUSTRATIONS.homeHeroAsl}
+                    style={styles.heroArtwork}
+                    resizeMode="cover"
                   />
                 </View>
+
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => navigation.navigate('Learn')}
@@ -193,34 +212,37 @@ export default function HomeScreen({ navigation }: any) {
                     style={styles.continueButton}
                   >
                     <Text style={styles.continueButtonText}>Continue Learning</Text>
-                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                    <Ionicons name="arrow-forward" size={17} color="#FFFFFF" style={{ marginLeft: 8 }} />
                   </LinearGradient>
                 </TouchableOpacity>
-              </View>
+              </LinearGradient>
             </View>
           </Animatable.View>
 
-          {/* Quick Actions */}
+          {/* Quick Actions (Compact Horizontal Cards) */}
           <Animatable.View animation="fadeInUp" delay={250}>
             <Text style={styles.sectionTitle}>Quick Actions</Text>
             <View style={styles.actionsGrid}>
               {QUICK_ACTIONS.map((action, index) => (
                 <Animatable.View
                   key={action.id}
-                  animation="zoomIn"
-                  delay={300 + index * 80}
+                  animation="fadeInUp"
+                  delay={280 + index * 60}
                   style={styles.actionCardWrapper}
                 >
                   <TouchableOpacity
                     style={styles.actionCard}
-                    activeOpacity={0.85}
+                    activeOpacity={0.82}
                     onPress={() => navigation.navigate(action.screen)}
                   >
                     <View style={styles.actionBlur}>
                       <View style={[styles.actionIconCircle, { backgroundColor: action.bg }]}>
-                        <Ionicons name={action.icon} size={26} color={action.color} />
+                        <Ionicons name={action.icon} size={20} color={action.color} />
                       </View>
-                      <Text style={styles.actionLabel}>{action.label}</Text>
+                      <View style={styles.actionTextCol}>
+                        <Text style={styles.actionLabel} numberOfLines={1}>{action.label}</Text>
+                        <Text style={styles.actionSubLabel} numberOfLines={1}>{action.subtitle}</Text>
+                      </View>
                     </View>
                   </TouchableOpacity>
                 </Animatable.View>
@@ -229,26 +251,28 @@ export default function HomeScreen({ navigation }: any) {
           </Animatable.View>
 
           {/* Daily Signs */}
-          <Animatable.View animation="fadeInUp" delay={500} style={{ width: '100%', maxWidth: 600, alignSelf: 'center' }}>
+          <Animatable.View animation="fadeInUp" delay={400} style={{ width: '100%', maxWidth: 600, alignSelf: 'center' }}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Daily Signs</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Dictionary')}>
-                <Text style={styles.seeAll}>See all</Text>
+                <Text style={styles.seeAll}>Browse All</Text>
               </TouchableOpacity>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {DAILY_SIGNS.map((sign, index) => (
-                <Animatable.View key={sign.id} animation="fadeInRight" delay={550 + index * 100}>
-                  <TouchableOpacity 
-                    style={styles.signCard} 
+                <Animatable.View key={sign.id} animation="fadeInRight" delay={450 + index * 80}>
+                  <TouchableOpacity
+                    style={styles.signCard}
                     activeOpacity={0.85}
                     onPress={() => navigation.navigate('Dictionary')}
                   >
                     <View style={styles.signBlur}>
-                      <Ionicons name={sign.iconName} size={40} color="#2DC7FF" style={{ marginBottom: SPACING.sm }} />
+                      <View style={[styles.signIconWrap, { backgroundColor: sign.tint }]}>
+                        <Ionicons name={sign.iconName} size={24} color={sign.accent} />
+                      </View>
                       <Text style={styles.signWord}>{sign.word}</Text>
-                      <View style={styles.signCategoryBadge}>
-                        <Text style={styles.signCategoryText}>{sign.category}</Text>
+                      <View style={[styles.signCategoryBadge, { backgroundColor: sign.tint }]}>
+                        <Text style={[styles.signCategoryText, { color: sign.accent }]}>{sign.category}</Text>
                       </View>
                     </View>
                   </TouchableOpacity>
@@ -285,9 +309,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(45,199,255,0.08)',
   },
   scrollContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: 110,
+    paddingHorizontal: SPACING.sm,
+    paddingTop: SPACING.xs,
+    paddingBottom: 28,
   },
   header: {
     flexDirection: 'row',
@@ -371,11 +395,11 @@ const styles = StyleSheet.create({
 
   // Progress Card
   progressCard: {
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: 22,
     overflow: 'hidden',
-    marginBottom: SPACING.xl,
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(14, 165, 233, 0.2)',
     backgroundColor: '#ffffff',
     ...SHADOWS.glass,
     width: '100%',
@@ -383,43 +407,70 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   progressCardInner: {
-    padding: SPACING.lg,
+    padding: 16,
   },
-  progressTop: {
+  heroRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: SPACING.md,
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
   },
-  progressTitle: {
-    ...TYPOGRAPHY.headlineMedium,
+  heroLeft: {
+    flex: 1,
+  },
+  streakRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  levelPill: {
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: BORDER_RADIUS.pill,
+  },
+  levelPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  heroTitle: {
+    fontSize: 21,
+    fontWeight: '800',
     color: COLORS.text,
-    fontWeight: 'bold',
+  },
+  heroArtwork: {
+    width: 88,
+    height: 88,
+    borderRadius: 18,
+    backgroundColor: '#EFF8FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
   },
   progressSubtitle: {
-    ...TYPOGRAPHY.bodyMedium,
+    fontSize: 13,
     color: COLORS.textSecondary,
-    marginTop: 4,
+    marginTop: 2,
+    marginBottom: 10,
   },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,150,0,0.12)',
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: BORDER_RADIUS.pill,
   },
   streakText: {
-    ...TYPOGRAPHY.labelLarge,
-    color: '#F97316',
-    fontSize: 13,
-    fontWeight: 'bold',
+    fontSize: 12,
+    color: '#EA580C',
+    fontWeight: '700',
   },
   progressBarBg: {
-    height: 10,
-    backgroundColor: 'rgba(45,199,255,0.15)',
+    height: 8,
+    backgroundColor: 'rgba(45,199,255,0.16)',
     borderRadius: BORDER_RADIUS.pill,
-    marginBottom: SPACING.lg,
     overflow: 'hidden',
   },
   progressBarFill: {
@@ -428,7 +479,7 @@ const styles = StyleSheet.create({
   },
   continueButton: {
     borderRadius: BORDER_RADIUS.pill,
-    paddingVertical: 14,
+    paddingVertical: 12,
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'center',
@@ -437,22 +488,22 @@ const styles = StyleSheet.create({
   continueButtonText: {
     ...TYPOGRAPHY.labelLarge,
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: 'bold',
   },
   // Section
   sectionTitle: {
-    ...TYPOGRAPHY.headlineMedium,
+    fontSize: 17,
     color: COLORS.text,
-    marginBottom: SPACING.md,
-    fontWeight: 'bold',
+    marginBottom: 10,
+    fontWeight: '800',
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: SPACING.md,
-    marginBottom: SPACING.md,
+    marginTop: 8,
+    marginBottom: 8,
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
@@ -463,65 +514,81 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: 'bold',
   },
-  // Quick Actions Grid
+  // Compact Quick Actions Grid
   actionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: -SPACING.xs / 2,
-    marginBottom: SPACING.sm,
+    marginHorizontal: -5,
+    marginBottom: 8,
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
   },
   actionCardWrapper: {
     width: '50%',
-    padding: SPACING.xs / 2,
-    marginBottom: SPACING.sm,
+    paddingHorizontal: 5,
+    marginBottom: 10,
   },
   actionCard: {
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: 16,
     overflow: 'hidden',
     ...SHADOWS.soft,
   },
   actionBlur: {
-    padding: SPACING.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
-    backgroundColor: '#ffffff',
-    borderRadius: BORDER_RADIUS.lg,
-    overflow: 'hidden',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
   },
   actionIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: SPACING.sm,
+  },
+  actionTextCol: {
+    flex: 1,
   },
   actionLabel: {
-    ...TYPOGRAPHY.labelLarge,
+    fontSize: 14,
     color: COLORS.text,
-    textAlign: 'center',
-    fontWeight: 'bold',
+    fontWeight: '700',
+  },
+  actionSubLabel: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 1,
   },
   // Daily Signs
   signCard: {
-    width: 130,
-    marginRight: SPACING.sm,
-    borderRadius: BORDER_RADIUS.lg,
+    width: 126,
+    marginRight: 10,
+    borderRadius: 16,
     overflow: 'hidden',
     ...SHADOWS.soft,
   },
   signBlur: {
     padding: 12,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     backgroundColor: '#ffffff',
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: 16,
     overflow: 'hidden',
+  },
+  signIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   signWord: {
     ...TYPOGRAPHY.labelLarge,

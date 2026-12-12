@@ -12,8 +12,9 @@ import {
   Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import * as Animatable from 'react-native-animatable';
 
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
@@ -58,6 +59,8 @@ const GET_LETTER_COLOR = (char: string) => {
 };
 
 export const DictionaryScreen = () => {
+  const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>(undefined);
   const [selectedSign, setSelectedSign] = useState<Sign | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -136,10 +139,23 @@ export const DictionaryScreen = () => {
         colors={['rgba(45,199,255,0.12)', 'transparent']}
         style={styles.pageHeader}
       >
-        <Text style={styles.pageTitle}>ASL Dictionary</Text>
-        <Text style={styles.pageSubtitle}>
-          ASL signs for everyday communication
-        </Text>
+        <View style={styles.titleBarRow}>
+          {navigation.canGoBack() ? (
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="arrow-back" size={20} color={COLORS.text} />
+            </TouchableOpacity>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pageTitle}>ASL Dictionary</Text>
+            <Text style={styles.pageSubtitle}>
+              ASL signs for everyday communication
+            </Text>
+          </View>
+        </View>
 
         {/* Search Bar */}
         <View
@@ -306,7 +322,7 @@ export const DictionaryScreen = () => {
           renderItem={renderSignCard}
           ListHeaderComponent={renderHeader()}
           ListEmptyComponent={ListEmpty}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(insets.bottom, 16) + 20 }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -348,7 +364,23 @@ function getDiffColor(d: string) {
 // ── Styles ─────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  listContent: { paddingBottom: 110 },
+  listContent: { paddingBottom: 32 },
+  titleBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
   // Header
   pageHeader: {
