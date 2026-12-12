@@ -74,6 +74,14 @@ export interface Lesson {
   type: 'video' | 'practice' | 'quiz';
 }
 
+// Recent AI Practice sign accuracy sample
+export interface PracticeAccuracyEntry {
+  signId: string;
+  title: string;
+  confidence: number; // 0..100 integer
+  timestamp: number;
+}
+
 // User progress tracking
 export interface UserProgress {
   uid: string;
@@ -84,6 +92,10 @@ export interface UserProgress {
   lastPracticeDate: string;
   lessonXP: Record<string, number>;     // { "basics_1": 30 } — XP per lesson
   quizScores: Record<string, number>;   // { "basics_1": 85 } — quiz score % per lesson
+  practicedSigns?: string[];            // AI Camera practiced sign IDs
+  completedRoleplays?: string[];        // Completed roleplay scenario IDs
+  dailyActivity?: Record<string, number>; // XP logged per local calendar day ("YYYY-MM-DD")
+  practiceAccuracyHistory?: PracticeAccuracyEntry[];
 }
 
 // Practice session result

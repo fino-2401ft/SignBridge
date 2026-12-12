@@ -85,7 +85,7 @@ export const PracticeScreen: React.FC = () => {
     { fps: 30 },
   ]);
 
-  const { progress } = useProgress();
+  const { progress, recordPracticeSuccess } = useProgress();
   const { modelState, modelError, pluginReady, extractLandmarks, evaluateSequence } =
     useOnDeviceIslr();
 
@@ -109,6 +109,7 @@ export const PracticeScreen: React.FC = () => {
   const [cameraErrorText, setCameraErrorText] = useState<string | null>(null);
 
   const liveHudRef = useRef<LiveCameraHudHandle | null>(null);
+  const persistedSessionSignsRef = useRef<Set<string>>(new Set());
   const isRecordingSV = useSharedValue(false);
   const recordedFramesRef = useRef<Float32Array[]>([]);
   const fpsCounterRef = useRef<{ frames: number; windowStart: number; fps: number }>({
@@ -466,6 +467,10 @@ export const PracticeScreen: React.FC = () => {
           prev.includes(currentSign.id) ? prev : [...prev, currentSign.id],
         );
         setXpEarned((prev) => prev + 10);
+        if (!persistedSessionSignsRef.current.has(currentSign.id)) {
+          persistedSessionSignsRef.current.add(currentSign.id);
+          void recordPracticeSuccess(currentSign.id, currentSign.title, confPct, 10);
+        }
       } else {
         setPracticeState({
           kind: 'feedback',

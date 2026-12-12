@@ -29,6 +29,7 @@ import { useOnDeviceIslr } from '../ml/useOnDeviceIslr';
 import { LiveCameraHud, type LiveCameraHudHandle } from '../components/camera/LiveCameraHud';
 import { Sign } from '../types/data.types';
 import { COMPLETED_ROLEPLAY_STORAGE_KEY } from './RoleplayHubScreen';
+import { useProgress } from '../hooks/useProgress';
 
 type ReplyMode = 'camera' | 'gloss';
 type CaptureState =
@@ -50,6 +51,8 @@ export const RoleplaySessionScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const isFocused = useIsFocused();
+  const { recordRoleplayCompletion } = useProgress();
+  const [earnedXpSummary, setEarnedXpSummary] = useState(0);
 
   const scenarioId: string | undefined = route.params?.scenarioId;
   const scenario: RoleplayScenario = useMemo(
@@ -398,18 +401,30 @@ export const RoleplaySessionScreen: React.FC = () => {
       return;
     }
 
+    const ratio = scenario.turns.length > 0 ? turnsPassed / scenario.turns.length : 0;
+    const earnedXp = turnsPassed >= scenario.turns.length
+      ? scenario.xpReward
+      : Math.round(ratio * scenario.xpReward);
+    setEarnedXpSummary(earnedXp);
     setSessionCompleted(true);
+
+    if (earnedXp > 0) {
+      void recordRoleplayCompletion(scenario.id, earnedXp);
+    }
+
     try {
-      const raw = await AsyncStorage.getItem(COMPLETED_ROLEPLAY_STORAGE_KEY);
-      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-      const existing = Array.isArray(parsed)
-        ? parsed.filter((v): v is string => typeof v === 'string')
-        : [];
-      if (!existing.includes(scenario.id)) {
-        await AsyncStorage.setItem(
-          COMPLETED_ROLEPLAY_STORAGE_KEY,
-          JSON.stringify([...existing, scenario.id]),
-        );
+      if (turnsPassed > 0) {
+        const raw = await AsyncStorage.getItem(COMPLETED_ROLEPLAY_STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+        const existing = Array.isArray(parsed)
+          ? parsed.filter((v): v is string => typeof v === 'string')
+          : [];
+        if (!existing.includes(scenario.id)) {
+          await AsyncStorage.setItem(
+            COMPLETED_ROLEPLAY_STORAGE_KEY,
+            JSON.stringify([...existing, scenario.id]),
+          );
+        }
       }
     } catch {
       // Non-blocking persistence
@@ -419,6 +434,7 @@ export const RoleplaySessionScreen: React.FC = () => {
   const handleRestartScenario = () => {
     setTurnIndex(0);
     setTurnsPassed(0);
+    setEarnedXpSummary(0);
     setSessionCompleted(false);
   };
 
@@ -460,7 +476,7 @@ export const RoleplaySessionScreen: React.FC = () => {
               </View>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#0284C7' }]}>
-                  +{scenario.xpReward}
+                  +{earnedXpSummary}
                 </Text>
                 <Text style={styles.statLabel}>XP Earned</Text>
               </View>

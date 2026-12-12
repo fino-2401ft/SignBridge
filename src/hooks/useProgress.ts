@@ -30,6 +30,7 @@ export const useProgress = () => {
     setProgress, setStatus,
     addCompletedLesson, addCompletedPath,
     updateStreak, saveQuizScore,
+    recordPracticeSuccessLocal, recordRoleplaySuccessLocal,
   } = useProgressStore();
   const [loading, setLoading] = useState(false);
 
@@ -89,50 +90,76 @@ export const useProgress = () => {
     }
   }, [user, status]);
 
+  const syncStreakForToday = async (uid: string) => {
+    const today = getLocalDateString();
+    const p = useProgressStore.getState().progress;
+    if (!p) return;
+
+    const lastPractice = getLocalDateString(p.lastPracticeDate);
+    const yesterday = getYesterdayLocalDateString();
+    const nowIso = new Date().toISOString();
+
+    let nextStreak = 1;
+    if (p.streakDays > 0) {
+      if (lastPractice === today) {
+        nextStreak = p.streakDays;
+      } else if (lastPractice === yesterday) {
+        nextStreak = p.streakDays + 1;
+      }
+    }
+
+    await learningService.updateStreak(uid, nextStreak, nowIso);
+    updateStreak(nextStreak, nowIso);
+
+    notificationService.scheduleStreakReminder(nowIso).catch((err) => {
+      console.warn('Failed to schedule streak reminder after activity:', err);
+    });
+  };
+
   const completeLesson = async (lessonId: string, pathId: string, xpReward: number) => {
     if (!user) return;
     try {
-      await learningService.markLessonComplete(user.uid, lessonId, xpReward);
-      addCompletedLesson(lessonId, xpReward);
-
-      // Robust local-timezone streak check and update logic
-      const today = getLocalDateString();
-      const p = useProgressStore.getState().progress;
-      if (p) {
-        const lastPractice = getLocalDateString(p.lastPracticeDate);
-        const yesterday = getYesterdayLocalDateString();
-        const nowIso = new Date().toISOString();
-
-        if (p.streakDays === 0) {
-          // New/first streak
-          const newStreak = 1;
-          await learningService.updateStreak(user.uid, newStreak, nowIso);
-          updateStreak(newStreak, nowIso);
-        } else {
-          if (lastPractice === today) {
-            // Already practiced today, keep current streak but update lastPracticeDate
-            await learningService.updateStreak(user.uid, p.streakDays, nowIso);
-            updateStreak(p.streakDays, nowIso);
-          } else if (lastPractice === yesterday) {
-            // Continued streak
-            const newStreak = p.streakDays + 1;
-            await learningService.updateStreak(user.uid, newStreak, nowIso);
-            updateStreak(newStreak, nowIso);
-          } else {
-            // Streak broken, start new streak at 1
-            const newStreak = 1;
-            await learningService.updateStreak(user.uid, newStreak, nowIso);
-            updateStreak(newStreak, nowIso);
-          }
-        }
-
-        // Reschedule streak reminder with updated activity timestamp
-        notificationService.scheduleStreakReminder(nowIso).catch(err => {
-          console.warn("Failed to schedule streak reminder after lesson complete:", err);
-        });
-      }
+      const todayKey = getLocalDateString();
+      await learningService.markLessonComplete(user.uid, lessonId, xpReward, todayKey);
+      addCompletedLesson(lessonId, xpReward, todayKey);
+      await syncStreakForToday(user.uid);
     } catch (err) {
       console.error('Failed to complete lesson:', err);
+    }
+  };
+
+  const recordPracticeSuccess = async (
+    signId: string,
+    title: string,
+    confidencePct: number,
+    xpReward = 10,
+  ) => {
+    if (!user) return;
+    try {
+      const todayKey = getLocalDateString();
+      const entry = {
+        signId,
+        title,
+        confidence: confidencePct,
+        timestamp: Date.now(),
+      };
+      await learningService.recordPracticeSuccess(user.uid, entry, xpReward, todayKey);
+      recordPracticeSuccessLocal(entry, xpReward, todayKey);
+      await syncStreakForToday(user.uid);
+    } catch (err) {
+      console.error('Failed to persist practice progress:', err);
+    }
+  };
+
+  const recordRoleplayCompletion = async (scenarioId: string, xpReward: number) => {
+    if (!user || xpReward <= 0) return;
+    try {
+      const todayKey = getLocalDateString();
+      await learningService.recordRoleplayCompletion(user.uid, scenarioId, xpReward, todayKey);
+      recordRoleplaySuccessLocal(scenarioId, xpReward, todayKey);
+      await syncStreakForToday(user.uid);
+    } catch (err) {
+      console.error('Failed to persist roleplay completion:', err);
     }
   };
 
@@ -156,5 +183,14 @@ export const useProgress = () => {
     }
   };
 
-  return { progress, status, loading, completeLesson, completePath, recordQuizScore };
+  return {
+    progress,
+    status,
+    loading,
+    completeLesson,
+    completePath,
+    recordQuizScore,
+    recordPracticeSuccess,
+    recordRoleplayCompletion,
+  };
 };

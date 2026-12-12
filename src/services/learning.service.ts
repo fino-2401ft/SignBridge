@@ -3,7 +3,21 @@ import {
   collection, doc, getDoc, getDocs, setDoc,
   updateDoc, query, orderBy, increment, arrayUnion
 } from 'firebase/firestore';
-import { LearningPath, Lesson, UserProgress } from '../types/data.types';
+import { LearningPath, Lesson, PracticeAccuracyEntry, UserProgress } from '../types/data.types';
+
+function getLocalDateKey(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+async function syncUserLeaderboardXP(uid: string, xpReward: number, localDateKey: string): Promise<void> {
+  const userRef = doc(db, 'users', uid);
+  await updateDoc(userRef, {
+    totalXP: increment(xpReward),
+    lastActiveDate: localDateKey,
+  }).catch((err) => {
+    console.warn('Failed to sync totalXP in users collection:', err);
+  });
+}
 
 export const learningService = {
   getLearningPaths: async (): Promise<LearningPath[]> => {
@@ -41,6 +55,10 @@ export const learningService = {
           ...data,
           lessonXP: data.lessonXP || {},
           quizScores: data.quizScores || {},
+          practicedSigns: data.practicedSigns || [],
+          completedRoleplays: data.completedRoleplays || [],
+          dailyActivity: data.dailyActivity || {},
+          practiceAccuracyHistory: data.practiceAccuracyHistory || [],
         };
       }
       return null;
@@ -62,6 +80,10 @@ export const learningService = {
         lastPracticeDate: new Date().toISOString(),
         lessonXP: {},
         quizScores: {},
+        practicedSigns: [],
+        completedRoleplays: [],
+        dailyActivity: {},
+        practiceAccuracyHistory: [],
       };
       await setDoc(progressRef, newProgress);
       return newProgress;
@@ -71,10 +93,9 @@ export const learningService = {
     }
   },
 
-  markLessonComplete: async (uid: string, lessonId: string, xpReward: number): Promise<void> => {
+  markLessonComplete: async (uid: string, lessonId: string, xpReward: number, localDateKey = getLocalDateKey()): Promise<void> => {
     try {
       const progressRef = doc(db, 'userProgress', uid);
-      const userRef = doc(db, 'users', uid);
       const now = new Date().toISOString();
       
       await updateDoc(progressRef, {
@@ -82,15 +103,10 @@ export const learningService = {
         totalXP: increment(xpReward),
         lastPracticeDate: now,
         [`lessonXP.${lessonId}`]: xpReward,
+        [`dailyActivity.${localDateKey}`]: increment(xpReward),
       });
 
-      // Synchronize totalXP and lastActiveDate to users collection for leaderboard
-      await updateDoc(userRef, {
-        totalXP: increment(xpReward),
-        lastActiveDate: now.split('T')[0],
-      }).catch(err => {
-        console.warn("Failed to sync totalXP in users collection:", err);
-      });
+      await syncUserLeaderboardXP(uid, xpReward, localDateKey);
     } catch (error) {
       console.error(`Error marking lesson ${lessonId} complete:`, error);
       throw error;
@@ -130,6 +146,57 @@ export const learningService = {
       });
     } catch (error) {
       console.error(`Error updating streak for user ${uid}:`, error);
+      throw error;
+    }
+  },
+
+  recordPracticeSuccess: async (
+    uid: string,
+    entry: PracticeAccuracyEntry,
+    xpReward: number,
+    localDateKey = getLocalDateKey(),
+  ): Promise<void> => {
+    try {
+      const progressRef = doc(db, 'userProgress', uid);
+      const snap = await getDoc(progressRef);
+      const existingHistory = snap.exists()
+        ? ((snap.data().practiceAccuracyHistory as PracticeAccuracyEntry[] | undefined) ?? [])
+        : [];
+      const nextHistory = [...existingHistory, entry].slice(-12);
+
+      await updateDoc(progressRef, {
+        practicedSigns: arrayUnion(entry.signId),
+        totalXP: increment(xpReward),
+        lastPracticeDate: new Date().toISOString(),
+        [`dailyActivity.${localDateKey}`]: increment(xpReward),
+        practiceAccuracyHistory: nextHistory,
+      });
+
+      await syncUserLeaderboardXP(uid, xpReward, localDateKey);
+    } catch (error) {
+      console.error(`Error recording AI practice sign ${entry.signId}:`, error);
+      throw error;
+    }
+  },
+
+  recordRoleplayCompletion: async (
+    uid: string,
+    scenarioId: string,
+    xpReward: number,
+    localDateKey = getLocalDateKey(),
+  ): Promise<void> => {
+    try {
+      const progressRef = doc(db, 'userProgress', uid);
+      await updateDoc(progressRef, {
+        completedRoleplays: arrayUnion(scenarioId),
+        totalXP: increment(xpReward),
+        lastPracticeDate: new Date().toISOString(),
+        [`dailyActivity.${localDateKey}`]: increment(xpReward),
+      });
+
+      await syncUserLeaderboardXP(uid, xpReward, localDateKey);
+    } catch (error) {
+      console.error(`Error recording roleplay completion ${scenarioId}:`, error);
       throw error;
     }
   },

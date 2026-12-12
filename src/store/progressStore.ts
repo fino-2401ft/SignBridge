@@ -1,15 +1,30 @@
 import { create } from 'zustand';
-import { UserProgress } from '../types/data.types';
+import { PracticeAccuracyEntry, UserProgress } from '../types/data.types';
 
 interface ProgressStore {
   progress: UserProgress | null;
   status: 'idle' | 'loading' | 'success' | 'error';
   setProgress: (progress: UserProgress | null) => void;
   setStatus: (status: 'idle' | 'loading' | 'success' | 'error') => void;
-  addCompletedLesson: (lessonId: string, xpReward: number) => void;
+  addCompletedLesson: (lessonId: string, xpReward: number, localDateKey?: string) => void;
   addCompletedPath: (pathId: string) => void;
   updateStreak: (streakDays: number, lastPracticeDate: string) => void;
   saveQuizScore: (lessonId: string, score: number) => void;
+  recordPracticeSuccessLocal: (
+    entry: PracticeAccuracyEntry,
+    xpReward: number,
+    localDateKey: string,
+  ) => void;
+  recordRoleplaySuccessLocal: (
+    scenarioId: string,
+    xpReward: number,
+    localDateKey: string,
+  ) => void;
+}
+
+function getTodayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 export const useProgressStore = create<ProgressStore>((set) => ({
@@ -19,11 +34,12 @@ export const useProgressStore = create<ProgressStore>((set) => ({
   setProgress: (progress) => set({ progress }),
   setStatus: (status) => set({ status }),
 
-  addCompletedLesson: (lessonId, xpReward) =>
+  addCompletedLesson: (lessonId, xpReward, localDateKey = getTodayKey()) =>
     set((state) => {
       if (!state.progress) return state;
       if (state.progress.completedLessons.includes(lessonId)) return state;
 
+      const prevDaily = state.progress.dailyActivity || {};
       return {
         progress: {
           ...state.progress,
@@ -32,6 +48,10 @@ export const useProgressStore = create<ProgressStore>((set) => ({
           lessonXP: {
             ...(state.progress.lessonXP || {}),
             [lessonId]: xpReward,
+          },
+          dailyActivity: {
+            ...prevDaily,
+            [localDateKey]: (prevDaily[localDateKey] || 0) + xpReward,
           },
         }
       };
@@ -73,6 +93,53 @@ export const useProgressStore = create<ProgressStore>((set) => ({
             [lessonId]: score,
           },
         }
+      };
+    }),
+
+  recordPracticeSuccessLocal: (entry, xpReward, localDateKey) =>
+    set((state) => {
+      if (!state.progress) return state;
+      const prevSigns = state.progress.practicedSigns || [];
+      const nextSigns = prevSigns.includes(entry.signId)
+        ? prevSigns
+        : [...prevSigns, entry.signId];
+      const prevHistory = state.progress.practiceAccuracyHistory || [];
+      const nextHistory = [...prevHistory, entry].slice(-12);
+      const prevDaily = state.progress.dailyActivity || {};
+
+      return {
+        progress: {
+          ...state.progress,
+          practicedSigns: nextSigns,
+          practiceAccuracyHistory: nextHistory,
+          totalXP: state.progress.totalXP + xpReward,
+          dailyActivity: {
+            ...prevDaily,
+            [localDateKey]: (prevDaily[localDateKey] || 0) + xpReward,
+          },
+        },
+      };
+    }),
+
+  recordRoleplaySuccessLocal: (scenarioId, xpReward, localDateKey) =>
+    set((state) => {
+      if (!state.progress) return state;
+      const prevRoleplays = state.progress.completedRoleplays || [];
+      const nextRoleplays = prevRoleplays.includes(scenarioId)
+        ? prevRoleplays
+        : [...prevRoleplays, scenarioId];
+      const prevDaily = state.progress.dailyActivity || {};
+
+      return {
+        progress: {
+          ...state.progress,
+          completedRoleplays: nextRoleplays,
+          totalXP: state.progress.totalXP + xpReward,
+          dailyActivity: {
+            ...prevDaily,
+            [localDateKey]: (prevDaily[localDateKey] || 0) + xpReward,
+          },
+        },
       };
     }),
 }));
