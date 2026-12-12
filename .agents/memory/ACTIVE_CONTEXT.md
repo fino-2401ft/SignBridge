@@ -60,5 +60,15 @@
 - [x] **Phase 5 — Acceptance & Rollback (Android-only, bỏ qua Phase 4 Web)**:
   - Parity Python ↔ TypeScript (`islrContract.ts`) trên 10 clip (6 người ký): `10/10` khớp Top-1 & Rejection Gate, `maxResampleDiff = 0`, `maxProbDiff = 2.98e-8` (`< 1e-4`), `maxMetricDiff = 2.78e-17`.
   - Benchmark 250 clip thật: `86.4%` Variable-T (`Macro-F1 = 0.824`), `85.6%` Android Sparse `T=30` (`Macro-F1 = 0.818`, PC CPU `p50 = 4.44ms`, `p95 = 6.15ms`); False Positive (`100` thử nghiệm HANDS OUT / đứng yên) = **`0/100` (`0.0%`)**.
-  - Gắn `modelSha256` (`f55a2bb1...`) & `labelsSha256` (`28391415...`) trong `islrContract.ts`; dọn 100% chuỗi UI tiếng Việt còn sót (`useAuth.ts`, `auth.service.ts`, `HelpSupportScreen.tsx`).
-  - Xuất báo cáo [GOOGLE_ISLR_PHASE5_ACCEPTANCE.md](../../docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md). Chờ cắm lại S23 (`R3CWB09CXYH`) để thu thập log FPS / inference ms thực tế trên máy khi nghiệm thu bảo vệ.
+- Gắn `modelSha256` (`f55a2bb1...`) & `labelsSha256` (`28391415...`) trong `islrContract.ts`; dọn 100% chuỗi UI tiếng Việt còn sót (`useAuth.ts`, `auth.service.ts`, `HelpSupportScreen.tsx`).
+- Xuất báo cáo [GOOGLE_ISLR_PHASE5_ACCEPTANCE.md](../../docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md). Chờ cắm lại S23 (`R3CWB09CXYH`) để thu thập log FPS / inference ms thực tế trên máy khi nghiệm thu bảo vệ.
+
+## Phiên 2026-12-12 · Phase A/B & UI/Profile Polish (`main`)
+
+- [x] **Phase A (`b4e0cd9`, tag `phase-a-creator-studio`) & Phase B (`fb97559`, tag `pre-ui-polish`)**: Creator Studio custom decks + Community share/save + Interactive Roleplay & AI Gloss Tutor (`RoleplayHubScreen.tsx`, `RoleplaySessionScreen.tsx`, `aiGlossTutor.service.ts`).
+- [x] **UI & Profile Polish (`ui-phase-1`, `ui-phase-2`, tag `ui-polish-complete`)**:
+  - 5-tab docked Bottom Bar (`Home`, `Learn`, `Practice`, `Translate`, `Profile`), chuyển `Dictionary` sang Stack với shortcut ở đầu `Home` và header `Learn`; gỡ toàn bộ `TAB_BAR_TOTAL_HEIGHT` padding đè màn hình.
+  - Tạo & bundle 6 ảnh minh họa tĩnh (`assets/illustrations/*.png`, `src/assets/illustrations.ts`), thu gọn `Home` Quick Actions, sửa `translateTitle()` cho `Unit 1 · Everyday Essentials` và route `'Translate'`.
+  - Ghi nhận thật `practicedSigns`, `completedRoleplays`, `dailyActivity`, `practiceAccuracyHistory` vào Firestore `userProgress` qua `learning.service.ts` & `useProgress.ts`.
+  - Nâng cấp `ProfileScreen`: Cover Banner + fallback Avatar chuẩn xác (kèm initials + 4 preset ảnh offline) + 6 Achievements động + biểu đồ Analytics thật (`7-Day XP` & `Quiz & AI Accuracy`, xóa bỏ `mockQuizEntries`).
+  - Xác nhận `npx tsc --noEmit` exit `0`, Metro `200` (`10.53 MB`), `git diff` trống trên `package.json` & `android/`. Rollback nhanh: `git reset --hard pre-ui-polish`.

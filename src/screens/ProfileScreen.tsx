@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
 import { useAuthStore } from '../store/authStore';
@@ -22,25 +22,109 @@ import { signOut, updateUserProfile, getUserProfile } from '../services/auth.ser
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
 import { flashcardService } from '../services/flashcard.service';
 import { learningService } from '../services/learning.service';
-import { FlashCardProgress, LearningPath } from '../types/data.types';
+import { FlashCardProgress, LearningPath, UserProgress } from '../types/data.types';
+import { ILLUSTRATIONS } from '../assets/illustrations';
 
-const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80';
+const PRESET_AVATARS = [
+  { key: 'preset:hero', label: 'Signer', source: ILLUSTRATIONS.homeHeroAsl },
+  { key: 'preset:coffee', label: 'Cafe', source: ILLUSTRATIONS.roleplayCoffee },
+  { key: 'preset:colors', label: 'Palette', source: ILLUSTRATIONS.roleplayColors },
+  { key: 'preset:studio', label: 'Studio', source: ILLUSTRATIONS.studioHub },
+] as const;
+
+function isValidHttpUri(uri?: string | null): uri is string {
+  return Boolean(uri && /^https?:\/\//i.test(uri.trim()));
+}
+
+function getPresetAvatarSource(uri?: string | null) {
+  if (!uri) return null;
+  const match = PRESET_AVATARS.find((p) => p.key === uri.trim());
+  return match?.source ?? null;
+}
+
+function getUserInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'SB';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 const translateTitle = (title: string) => {
   const t = title.toLowerCase();
-  if (t.includes('bảng chữ cái') || t.includes('alphabet')) return 'ASL Alphabet';
+  if (t.includes('bảng chữ cái')) return 'ASL Alphabet';
   if (t.includes('chào hỏi') || t.includes('greeting')) return 'Greetings & Meetings';
-  if (t.includes('giao tiếp') || t.includes('essential')) return 'Essential Communication';
-  if (t.includes('màu sắc') || t.includes('color')) return 'ASL Colors';
-  if (t.includes('chữ số') || t.includes('number')) return 'ASL Numbers';
+  if (t.includes('giao tiếp')) return 'Essential Communication';
+  if (t.includes('màu sắc')) return 'ASL Colors';
+  if (t.includes('chữ số')) return 'ASL Numbers';
   return title;
 };
 
-const ACHIEVEMENTS_DATA = [
-  { id: '1', iconName: 'trophy' as const, label: 'First Sign', condition: (p: any) => p?.completedLessons?.length > 0 },
-  { id: '2', iconName: 'flame' as const, label: '5-Day Streak', condition: (p: any) => p?.streakDays >= 5 },
-  { id: '3', iconName: 'star' as const, label: 'Quick Learner', condition: (p: any) => p?.totalXP >= 100 },
-  { id: '4', iconName: 'ribbon' as const, label: 'Fluent', condition: (p: any) => p?.completedPaths?.length >= 5 },
+interface AchievementRule {
+  id: string;
+  iconName: keyof typeof Ionicons.glyphMap;
+  label: string;
+  accent: string;
+  check: (p: UserProgress | null, masteredSigns: number) => { earned: boolean; progressLabel: string };
+}
+
+const ACHIEVEMENTS_DATA: AchievementRule[] = [
+  {
+    id: 'first_sign',
+    iconName: 'hand-left',
+    label: 'First Sign',
+    accent: '#0EA5E9',
+    check: (_p, mastered) => ({ earned: mastered >= 1, progressLabel: `${Math.min(mastered, 1)}/1` }),
+  },
+  {
+    id: 'streak_5',
+    iconName: 'flame',
+    label: '5-Day Streak',
+    accent: '#F97316',
+    check: (p) => {
+      const s = p?.streakDays || 0;
+      return { earned: s >= 5, progressLabel: `${Math.min(s, 5)}/5d` };
+    },
+  },
+  {
+    id: 'xp_100',
+    iconName: 'star',
+    label: 'Quick Learner',
+    accent: '#EAB308',
+    check: (p) => {
+      const xp = p?.totalXP || 0;
+      return { earned: xp >= 100, progressLabel: `${Math.min(xp, 100)}/100` };
+    },
+  },
+  {
+    id: 'camera_pro',
+    iconName: 'videocam',
+    label: 'Camera Pro',
+    accent: '#0284C7',
+    check: (p) => {
+      const c = p?.practicedSigns?.length || 0;
+      return { earned: c >= 5, progressLabel: `${Math.min(c, 5)}/5` };
+    },
+  },
+  {
+    id: 'roleplay_actor',
+    iconName: 'chatbubbles',
+    label: 'Roleplay Ready',
+    accent: '#10B981',
+    check: (p) => {
+      const r = p?.completedRoleplays?.length || 0;
+      return { earned: r >= 1, progressLabel: `${Math.min(r, 1)}/1` };
+    },
+  },
+  {
+    id: 'unit_master',
+    iconName: 'ribbon',
+    label: 'Unit Explorer',
+    accent: '#6366F1',
+    check: (p) => {
+      const u = p?.completedPaths?.length || 0;
+      return { earned: u >= 2, progressLabel: `${Math.min(u, 2)}/2` };
+    },
+  },
 ];
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -54,8 +138,11 @@ const SETTINGS: { icon: IconName; label: string; color?: string; action: string 
 ];
 
 export default function ProfileScreen({ navigation }: any) {
+  const insets = useSafeAreaInsets();
   const { user, setUser } = useAuthStore();
   const { progress } = useProgress();
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+  const [analyticsTab, setAnalyticsTab] = useState<'weekly' | 'scores'>('weekly');
 
   const settingsList = React.useMemo(() => {
     const list = [...SETTINGS];
@@ -165,13 +252,42 @@ export default function ProfileScreen({ navigation }: any) {
     }
   };
 
-  const displayName = profileData?.displayName || user?.displayName || user?.email?.split('@')[0] || 'ASL Explorer';
-  const email = profileData?.email || user?.email || 'No email associated';
+  const displayName = user?.displayName || profileData?.displayName || user?.email?.split('@')[0] || 'ASL Explorer';
+  const email = user?.email || profileData?.email || 'No email associated';
   const phoneNumber = profileData?.phoneNumber || '';
 
-  const achievements = ACHIEVEMENTS_DATA.map(ach => ({
+  const masteredSignsCount = useMemo(() => {
+    const tokens = new Set<string>();
+    (progress?.completedLessons || []).forEach((lessonId) => {
+      const normalized = lessonId.split('_').slice(-1)[0] || lessonId;
+      tokens.add(normalized.toLowerCase());
+    });
+    (progress?.practicedSigns || []).forEach((signId) => {
+      tokens.add(signId.toLowerCase());
+    });
+    return tokens.size;
+  }, [progress?.completedLessons, progress?.practicedSigns]);
+
+  const rawAvatarCandidate =
+    getPresetAvatarSource(profileData?.photoURL)
+      ? profileData?.photoURL
+      : isValidHttpUri(profileData?.photoURL)
+        ? profileData.photoURL
+        : isValidHttpUri(user?.photoURL)
+          ? user.photoURL
+          : null;
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [rawAvatarCandidate]);
+
+  const presetSource = getPresetAvatarSource(rawAvatarCandidate);
+  const userInitials = getUserInitials(displayName);
+  const userLevel = Math.floor((progress?.totalXP || 0) / 100) + 1;
+
+  const achievements = ACHIEVEMENTS_DATA.map((ach) => ({
     ...ach,
-    earned: ach.condition(progress)
+    ...ach.check(progress, masteredSignsCount),
   }));
 
   const handleSaveProfile = async () => {
@@ -215,48 +331,122 @@ export default function ProfileScreen({ navigation }: any) {
     return key.charAt(0).toUpperCase() + key.slice(1) + ' Quiz';
   };
 
-  // Compile real-time Quiz analytics
-  const quizScores = progress?.quizScores || {};
-  const quizEntries = Object.entries(quizScores).map(([key, value]) => ({
-    name: getQuizName(key),
-    score: value,
-  }));
+  // Compile real-time 7-Day XP Activity + Quiz & AI Camera Accuracy
+  const weeklyActivity = useMemo(() => {
+    const dailyMap = progress?.dailyActivity || {};
+    const days: { key: string; label: string; xp: number; isToday: boolean }[] = [];
+    const now = new Date();
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - offset);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+      days.push({
+        key,
+        label,
+        xp: dailyMap[key] || 0,
+        isToday: offset === 0,
+      });
+    }
+    return days;
+  }, [progress?.dailyActivity]);
 
-  const hasQuizzes = quizEntries.length > 0;
-  const avgScore = hasQuizzes 
-    ? Math.round(quizEntries.reduce((sum, item) => sum + item.score, 0) / quizEntries.length)
+  const weeklyTotalXP = useMemo(
+    () => weeklyActivity.reduce((sum, d) => sum + d.xp, 0),
+    [weeklyActivity],
+  );
+  const maxDailyXP = useMemo(
+    () => Math.max(40, ...weeklyActivity.map((d) => d.xp)),
+    [weeklyActivity],
+  );
+
+  const scoreEntries = useMemo(() => {
+    const quizList = Object.entries(progress?.quizScores || {}).map(([key, score]) => ({
+      name: getQuizName(key),
+      kind: 'Lesson Quiz' as const,
+      score,
+    }));
+    const practiceList = (progress?.practiceAccuracyHistory || [])
+      .slice(-6)
+      .reverse()
+      .map((entry) => ({
+        name: entry.title,
+        kind: 'AI Camera' as const,
+        score: entry.confidence,
+      }));
+    return [...quizList, ...practiceList].slice(0, 6);
+  }, [progress?.quizScores, progress?.practiceAccuracyHistory]);
+
+  const hasScores = scoreEntries.length > 0;
+  const avgScore = hasScores
+    ? Math.round(scoreEntries.reduce((sum, item) => sum + item.score, 0) / scoreEntries.length)
     : 0;
-
-  // Mock quiz entries for premium visual demo if they haven't taken any quizzes yet
-  const mockQuizEntries = [
-    { name: 'Alphabet Quiz', score: 85 },
-    { name: 'Greetings Quiz', score: 90 },
-    { name: 'Numbers Quiz', score: 75 },
-    { name: 'Colors Quiz', score: 95 }
-  ];
-
-  const activeQuizData = hasQuizzes ? quizEntries : mockQuizEntries;
 
   return (
     <LinearGradient colors={['#FFFFFF', '#FAFDFD', '#F4FBFC']} style={styles.container}>
-      <View style={styles.blobTop} />
-
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 12) + 24 }]}
+          showsVerticalScrollIndicator={false}
+        >
 
-          {/* Profile Header section */}
+          {/* Cover Banner + Avatar Profile Header */}
           <Animatable.View animation="fadeInDown" delay={50} style={styles.profileHeader}>
-            <LinearGradient
-              colors={['#2DC7FF', '#00A3E0']}
-              style={styles.avatarRing}
-            >
+            <View style={styles.coverCard}>
               <Image
-                source={{ uri: profileData?.photoURL || user?.photoURL || DEFAULT_AVATAR }}
-                style={styles.avatarImage}
+                source={ILLUSTRATIONS.profileCover}
+                style={styles.coverBannerImage}
+                resizeMode="cover"
               />
-            </LinearGradient>
+              <LinearGradient
+                colors={['rgba(15, 23, 42, 0.05)', 'rgba(15, 23, 42, 0.25)']}
+                style={StyleSheet.absoluteFillObject}
+              />
+              <View style={styles.coverTopOverlay}>
+                <View style={styles.coverLevelBadge}>
+                  <Ionicons name="sparkles" size={12} color="#0284C7" />
+                  <Text style={styles.coverLevelText}>Level {userLevel} Learner</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.coverEditChip}
+                  onPress={() => {
+                    setEditName(displayName);
+                    setEditPhoto(rawAvatarCandidate || '');
+                    setEditEmail(email);
+                    setEditPhone(phoneNumber);
+                    setModalVisible(true);
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="create-outline" size={14} color="#0F172A" />
+                  <Text style={styles.coverEditText}>Edit</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.avatarOverlapWrap}>
+              <LinearGradient
+                colors={['#2DC7FF', '#0284C7']}
+                style={styles.avatarRing}
+              >
+                {presetSource ? (
+                  <Image source={presetSource} style={styles.avatarImage} resizeMode="cover" />
+                ) : rawAvatarCandidate && !avatarLoadFailed ? (
+                  <Image
+                    source={{ uri: rawAvatarCandidate }}
+                    style={styles.avatarImage}
+                    onError={() => setAvatarLoadFailed(true)}
+                  />
+                ) : (
+                  <LinearGradient colors={['#E0F2FE', '#BAE6FD']} style={styles.avatarFallbackBox}>
+                    <Text style={styles.avatarInitials}>{userInitials}</Text>
+                  </LinearGradient>
+                )}
+              </LinearGradient>
+            </View>
+
             <Text style={styles.profileName}>{displayName}</Text>
-            
+
             <View style={styles.contactDetails}>
               <View style={styles.contactRow}>
                 <Ionicons name="mail-outline" size={14} color={COLORS.textSecondary} style={{ marginRight: 6 }} />
@@ -270,21 +460,7 @@ export default function ProfileScreen({ navigation }: any) {
               ) : null}
             </View>
 
-            <TouchableOpacity
-              style={styles.editProfileBtn}
-              onPress={() => {
-                setEditName(displayName);
-                setEditPhoto(profileData?.photoURL || user?.photoURL || '');
-                setEditEmail(email);
-                setEditPhone(phoneNumber);
-                setModalVisible(true);
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.editProfileText}>Edit Profile</Text>
-            </TouchableOpacity>
-
-            {/* AI Chat shortcut button */}
+            {/* Quick AI Tutor shortcut button */}
             <TouchableOpacity
               style={styles.aiChatBtn}
               onPress={() => navigation.navigate('HelpSupport')}
@@ -299,9 +475,9 @@ export default function ProfileScreen({ navigation }: any) {
           <Animatable.View animation="fadeInUp" delay={150} style={styles.statsWrapper}>
             <View style={styles.statsCard}>
               {[
-                { label: 'Words Learned', value: (progress?.completedLessons?.length || 0).toString(), iconName: 'bookmark-outline' as const, color: '#2DC7FF' },
+                { label: 'Signs Learned', value: masteredSignsCount.toString(), iconName: 'bookmark-outline' as const, color: '#0EA5E9' },
                 { label: 'Day Streak', value: (progress?.streakDays || 0).toString(), iconName: 'flame-outline' as const, color: '#F97316' },
-                { label: 'XP', value: (progress?.totalXP || 0).toString(), iconName: 'sparkles-outline' as const, color: '#EAB308' },
+                { label: 'Total XP', value: (progress?.totalXP || 0).toString(), iconName: 'sparkles-outline' as const, color: '#EAB308' },
               ].map((stat, idx, arr) => (
                 <View key={stat.label} style={[styles.statBox, idx < arr.length - 1 && styles.statBorderRight]}>
                   <Ionicons name={stat.iconName} size={22} color={stat.color} style={{ marginBottom: 6 }} />
@@ -317,18 +493,26 @@ export default function ProfileScreen({ navigation }: any) {
             <Text style={styles.sectionTitle}>Achievements</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.md }}>
               {achievements.map((ach, index) => (
-                <Animatable.View key={ach.id} animation="zoomIn" delay={250 + index * 80}>
+                <Animatable.View key={ach.id} animation="zoomIn" delay={230 + index * 60}>
                   <View style={[styles.achievementCard, !ach.earned && styles.achievementLocked]}>
-                    <View style={styles.achievementBlur}>
-                      <View style={[styles.achievementIconBg, { backgroundColor: ach.earned ? 'rgba(45,199,255,0.12)' : 'rgba(100,100,100,0.06)' }]}>
+                    <View style={[styles.achievementBlur, ach.earned && { borderColor: ach.accent }]}>
+                      <View
+                        style={[
+                          styles.achievementIconBg,
+                          { backgroundColor: ach.earned ? `${ach.accent}20` : 'rgba(100,116,139,0.08)' },
+                        ]}
+                      >
                         <Ionicons
                           name={ach.iconName}
-                          size={28}
-                          color={ach.earned ? COLORS.primary : COLORS.textSecondary}
+                          size={24}
+                          color={ach.earned ? ach.accent : '#94A3B8'}
                         />
                       </View>
-                      <Text style={[styles.achievementLabel, !ach.earned && { color: COLORS.textSecondary }]}>
+                      <Text style={[styles.achievementLabel, !ach.earned && { color: COLORS.textSecondary }]} numberOfLines={2}>
                         {ach.label}
+                      </Text>
+                      <Text style={[styles.achievementProgress, ach.earned && { color: ach.accent }]}>
+                        {ach.earned ? 'Unlocked' : ach.progressLabel}
                       </Text>
                     </View>
                   </View>
@@ -437,86 +621,169 @@ export default function ProfileScreen({ navigation }: any) {
             </Animatable.View>
           )}
 
-          {/* New Premium Quiz Performance & Analytics Dashboard */}
+          {/* Live Learning Activity & Accuracy Analytics */}
           <Animatable.View animation="fadeInUp" delay={250} style={styles.analyticsSection}>
-            <Text style={styles.sectionTitle}>Quiz Performance</Text>
-            <View style={styles.analyticsCard}>
-              <View style={styles.chartHeader}>
-                <View>
-                  <Text style={styles.chartTitle}>Quiz Score Progression</Text>
-                  <Text style={styles.chartSubTitle}>
-                    {hasQuizzes ? 'Real-time performance metrics' : 'Demo data - Complete a quiz to unlock!'}
+            <View style={styles.analyticsTopRow}>
+              <Text style={styles.sectionTitle}>Learning Analytics</Text>
+              <View style={styles.tabSwitch}>
+                <TouchableOpacity
+                  style={[styles.tabSwitchBtn, analyticsTab === 'weekly' && styles.tabSwitchBtnActive]}
+                  onPress={() => setAnalyticsTab('weekly')}
+                >
+                  <Text style={[styles.tabSwitchText, analyticsTab === 'weekly' && styles.tabSwitchTextActive]}>
+                    7-Day XP
                   </Text>
-                </View>
-                <View style={[styles.avgScoreBadge, { backgroundColor: hasQuizzes ? 'rgba(34,197,94,0.12)' : 'rgba(255,150,0,0.1)' }]}>
-                  <Ionicons name="analytics" size={14} color={hasQuizzes ? '#16A34A' : '#F97316'} style={{ marginRight: 4 }} />
-                  <Text style={[styles.avgScoreText, { color: hasQuizzes ? '#16A34A' : '#F97316' }]}>
-                    {avgScore}% Avg
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.tabSwitchBtn, analyticsTab === 'scores' && styles.tabSwitchBtnActive]}
+                  onPress={() => setAnalyticsTab('scores')}
+                >
+                  <Text style={[styles.tabSwitchText, analyticsTab === 'scores' && styles.tabSwitchTextActive]}>
+                    Scores
                   </Text>
-                </View>
+                </TouchableOpacity>
               </View>
+            </View>
 
-              {/* Native Graphical Lollipop Bar Chart */}
-              <View style={[styles.lollipopChart, !hasQuizzes && { opacity: 0.55 }]}>
-                {activeQuizData.map((item, idx) => {
-                  // Calculate heights and offsets
-                  const barHeight = `${item.score}%`;
-                  return (
-                    <View key={idx} style={styles.lollipopColumn}>
-                      {/* Interactive score badge floating at peak */}
-                      <View style={[styles.lollipopTooltip, { bottom: barHeight, transform: [{ translateY: -14 }] } as any]}>
-                        <Text style={styles.lollipopTooltipText}>{item.score}%</Text>
-                      </View>
-                      
-                      {/* Vertical Lollipop Line */}
-                      <View style={styles.lollipopLineBg}>
-                        <View style={[styles.lollipopLineActive, { height: barHeight } as any]} />
-                      </View>
-                      
-                      {/* Glowing Lollipop Dot */}
-                      <View style={[styles.lollipopDot, { bottom: barHeight } as any]} />
-
-                      {/* X-Axis Label */}
-                      <Text style={styles.lollipopLabel} numberOfLines={1}>
-                        Q{idx + 1}
+            <View style={styles.analyticsCard}>
+              {analyticsTab === 'weekly' ? (
+                <>
+                  <View style={styles.chartHeader}>
+                    <View>
+                      <Text style={styles.chartTitle}>7-Day XP Activity</Text>
+                      <Text style={styles.chartSubTitle}>
+                        {weeklyTotalXP > 0
+                          ? 'Real XP earned from Lessons, AI Practice & Roleplay'
+                          : 'No study activity logged in the past 7 days'}
                       </Text>
                     </View>
-                  );
-                })}
-              </View>
-
-              {/* Quiz History List Table */}
-              <View style={styles.quizHistoryContainer}>
-                <Text style={styles.historySectionTitle}>Quiz History</Text>
-                {hasQuizzes ? (
-                  quizEntries.map((item, idx) => {
-                    const passed = item.score >= 70;
-                    return (
-                      <View key={idx} style={styles.historyRow}>
-                        <View style={[styles.historyStatusIcon, { backgroundColor: passed ? 'rgba(34,197,94,0.12)' : 'rgba(239, 68, 68, 0.08)' }]}>
-                          <Ionicons 
-                            name={passed ? "checkmark-circle" : "alert-circle"} 
-                            size={18} 
-                            color={passed ? "#16A34A" : "#EF4444"} 
-                          />
-                        </View>
-                        <View style={styles.historyInfo}>
-                          <Text style={styles.historyName}>{item.name}</Text>
-                          <Text style={styles.historyStatusText}>{passed ? 'Passed ✓' : 'Study More'}</Text>
-                        </View>
-                        <Text style={[styles.historyScoreText, { color: passed ? '#16A34A' : '#EF4444' }]}>
-                          {item.score}%
-                        </Text>
-                      </View>
-                    );
-                  })
-                ) : (
-                  <View style={styles.emptyHistoryState}>
-                    <Ionicons name="file-tray-outline" size={32} color={COLORS.textSecondary} style={{ marginBottom: 6 }} />
-                    <Text style={styles.emptyHistoryText}>No quiz scores logged yet</Text>
+                    <View style={[styles.avgScoreBadge, { backgroundColor: weeklyTotalXP > 0 ? '#E0F2FE' : '#F1F5F9' }]}>
+                      <Ionicons name="trending-up" size={14} color={weeklyTotalXP > 0 ? '#0284C7' : '#64748B'} style={{ marginRight: 4 }} />
+                      <Text style={[styles.avgScoreText, { color: weeklyTotalXP > 0 ? '#0284C7' : '#64748B' }]}>
+                        +{weeklyTotalXP} XP
+                      </Text>
+                    </View>
                   </View>
-                )}
-              </View>
+
+                  <View style={styles.weeklyBarRow}>
+                    {weeklyActivity.map((day) => {
+                      const pct = day.xp > 0 ? Math.max(14, Math.round((day.xp / maxDailyXP) * 100)) : 4;
+                      return (
+                        <View key={day.key} style={styles.weeklyBarCol}>
+                          <Text style={[styles.weeklyXpValue, day.xp === 0 && { opacity: 0 }]}>
+                            {day.xp}
+                          </Text>
+                          <View style={styles.weeklyTrack}>
+                            <LinearGradient
+                              colors={day.xp > 0 ? ['#38BDF8', '#0284C7'] : ['#E2E8F0', '#E2E8F0']}
+                              style={[styles.weeklyFill, { height: `${pct}%` }]}
+                            />
+                          </View>
+                          <Text style={[styles.weeklyDayLabel, day.isToday && styles.weeklyDayToday]}>
+                            {day.label}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {weeklyTotalXP === 0 ? (
+                    <View style={styles.emptyActionBox}>
+                      <Text style={styles.emptyHistoryText}>
+                        Complete 1 AI Practice sign or Lesson to record your first bar.
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.emptyCtaBtn}
+                        onPress={() => navigation.navigate('Practice')}
+                      >
+                        <Text style={styles.emptyCtaText}>Start AI Practice</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <View style={styles.chartHeader}>
+                    <View>
+                      <Text style={styles.chartTitle}>Quiz & AI Camera Accuracy</Text>
+                      <Text style={styles.chartSubTitle}>
+                        {hasScores
+                          ? `Real average across ${scoreEntries.length} recorded attempts`
+                          : 'No quiz or AI camera attempts recorded yet'}
+                      </Text>
+                    </View>
+                    <View style={[styles.avgScoreBadge, { backgroundColor: hasScores ? 'rgba(34,197,94,0.12)' : '#F1F5F9' }]}>
+                      <Ionicons name="analytics" size={14} color={hasScores ? '#16A34A' : '#64748B'} style={{ marginRight: 4 }} />
+                      <Text style={[styles.avgScoreText, { color: hasScores ? '#16A34A' : '#64748B' }]}>
+                        {hasScores ? `${avgScore}% Avg` : '--'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {hasScores ? (
+                    <>
+                      <View style={styles.lollipopChart}>
+                        {scoreEntries.map((item, idx) => {
+                          const clamped = Math.max(8, Math.min(100, item.score));
+                          const barHeight = `${clamped}%`;
+                          return (
+                            <View key={`${item.name}-${idx}`} style={styles.lollipopColumn}>
+                              <View style={[styles.lollipopTooltip, { bottom: barHeight, transform: [{ translateY: -14 }] } as any]}>
+                                <Text style={styles.lollipopTooltipText}>{item.score}%</Text>
+                              </View>
+                              <View style={styles.lollipopLineBg}>
+                                <View style={[styles.lollipopLineActive, { height: barHeight } as any]} />
+                              </View>
+                              <View style={[styles.lollipopDot, { bottom: barHeight } as any]} />
+                              <Text style={styles.lollipopLabel} numberOfLines={1}>
+                                {item.name.slice(0, 5)}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+
+                      <View style={styles.quizHistoryContainer}>
+                        <Text style={styles.historySectionTitle}>Recent Scores</Text>
+                        {scoreEntries.map((item, idx) => {
+                          const passed = item.score >= 60;
+                          return (
+                            <View key={`row-${idx}`} style={styles.historyRow}>
+                              <View style={[styles.historyStatusIcon, { backgroundColor: passed ? 'rgba(34,197,94,0.12)' : 'rgba(239, 68, 68, 0.08)' }]}>
+                                <Ionicons
+                                  name={passed ? 'checkmark-circle' : 'alert-circle'}
+                                  size={18}
+                                  color={passed ? '#16A34A' : '#EF4444'}
+                                />
+                              </View>
+                              <View style={styles.historyInfo}>
+                                <Text style={styles.historyName}>{item.name}</Text>
+                                <Text style={styles.historyStatusText}>{item.kind}</Text>
+                              </View>
+                              <Text style={[styles.historyScoreText, { color: passed ? '#16A34A' : '#EF4444' }]}>
+                                {item.score}%
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.emptyActionBox}>
+                      <Ionicons name="stats-chart-outline" size={30} color="#94A3B8" style={{ marginBottom: 6 }} />
+                      <Text style={styles.emptyHistoryText}>
+                        Your live AI Camera confidence and Quiz scores will appear here.
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.emptyCtaBtn}
+                        onPress={() => navigation.navigate('Practice')}
+                      >
+                        <Text style={styles.emptyCtaText}>Open AI Practice</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </>
+              )}
             </View>
           </Animatable.View>
 
@@ -576,15 +843,39 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
 
             <ScrollView contentContainerStyle={styles.modalScrollContent} showsVerticalScrollIndicator={false}>
-              {/* Profile Image URL Preview */}
+              {/* Profile Image Preview + Preset Picker */}
               <View style={styles.modalAvatarContainer}>
                 <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.modalAvatarRing}>
-                  <Image
-                    source={{ uri: editPhoto || DEFAULT_AVATAR }}
-                    style={styles.modalAvatarImage}
-                  />
+                  {getPresetAvatarSource(editPhoto) ? (
+                    <Image
+                      source={getPresetAvatarSource(editPhoto)!}
+                      style={styles.modalAvatarImage}
+                      resizeMode="cover"
+                    />
+                  ) : isValidHttpUri(editPhoto) ? (
+                    <Image source={{ uri: editPhoto.trim() }} style={styles.modalAvatarImage} />
+                  ) : (
+                    <LinearGradient colors={['#E0F2FE', '#BAE6FD']} style={styles.avatarFallbackBox}>
+                      <Text style={styles.avatarInitials}>{getUserInitials(editName || displayName)}</Text>
+                    </LinearGradient>
+                  )}
                 </LinearGradient>
-                <Text style={styles.avatarPreviewText}>Avatar Preview</Text>
+                <Text style={styles.avatarPreviewText}>Tap a preset or paste an image link</Text>
+                <View style={styles.presetAvatarRow}>
+                  {PRESET_AVATARS.map((preset) => {
+                    const selected = editPhoto.trim() === preset.key;
+                    return (
+                      <TouchableOpacity
+                        key={preset.key}
+                        style={[styles.presetThumbBtn, selected && styles.presetThumbBtnActive]}
+                        onPress={() => setEditPhoto(preset.key)}
+                        activeOpacity={0.8}
+                      >
+                        <Image source={preset.source} style={styles.presetThumbImg} resizeMode="cover" />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
 
               {/* Display Name Input */}
@@ -690,29 +981,97 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(45,199,255,0.12)',
   },
   scrollContent: {
-    paddingHorizontal: SPACING.md,
-    paddingBottom: 110,
+    paddingHorizontal: SPACING.sm,
+    paddingTop: SPACING.xs,
+    paddingBottom: 28,
   },
-  // Profile Header
+  // Profile Header with Cover Banner
   profileHeader: {
     alignItems: 'center',
-    paddingTop: SPACING.lg,
     marginBottom: SPACING.md,
   },
-  avatarRing: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    justifyContent: 'center',
+  coverCard: {
+    width: '100%',
+    height: 120,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  coverBannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  coverTopOverlay: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.md,
+  },
+  coverLevelBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+  },
+  coverLevelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  coverEditChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+  },
+  coverEditText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  avatarOverlapWrap: {
+    marginTop: -46,
+    marginBottom: 10,
+    borderRadius: 50,
+    padding: 3,
+    backgroundColor: '#FFFFFF',
     ...SHADOWS.glass,
   },
+  avatarRing: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   avatarImage: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
     backgroundColor: '#E8F8FF',
+  },
+  avatarFallbackBox: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarInitials: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#0284C7',
   },
   profileName: {
     ...TYPOGRAPHY.headlineMedium,
@@ -846,9 +1205,127 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  // Premium Quiz Analytics & Lollipop Chart Styles
+  achievementProgress: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+
+  // Analytics Section
   analyticsSection: {
-    marginBottom: SPACING.xl,
+    marginBottom: SPACING.lg,
+  },
+  analyticsTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.sm,
+  },
+  tabSwitch: {
+    flexDirection: 'row',
+    backgroundColor: '#E2E8F0',
+    borderRadius: 999,
+    padding: 3,
+  },
+  tabSwitchBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  tabSwitchBtnActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  tabSwitchText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  tabSwitchTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
+  },
+  weeklyBarRow: {
+    height: 150,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    paddingHorizontal: 4,
+    paddingTop: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  weeklyBarCol: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    height: '100%',
+    paddingBottom: 6,
+  },
+  weeklyXpValue: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0284C7',
+    marginBottom: 4,
+  },
+  weeklyTrack: {
+    width: 18,
+    flex: 1,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 9,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  weeklyFill: {
+    width: '100%',
+    borderRadius: 9,
+  },
+  weeklyDayLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 6,
+    fontWeight: '600',
+  },
+  weeklyDayToday: {
+    color: '#0284C7',
+    fontWeight: '800',
+  },
+  emptyActionBox: {
+    alignItems: 'center',
+    paddingTop: 14,
+    paddingBottom: 4,
+    gap: 8,
+  },
+  emptyCtaBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#0EA5E9',
+  },
+  emptyCtaText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  presetAvatarRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+  presetThumbBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#E2E8F0',
+  },
+  presetThumbBtnActive: {
+    borderColor: '#0EA5E9',
+  },
+  presetThumbImg: {
+    width: '100%',
+    height: '100%',
   },
   analyticsCard: {
     borderRadius: BORDER_RADIUS.xl,
