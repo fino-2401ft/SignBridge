@@ -72,3 +72,8 @@
   - Ghi nhận thật `practicedSigns`, `completedRoleplays`, `dailyActivity`, `practiceAccuracyHistory` vào Firestore `userProgress` qua `learning.service.ts` & `useProgress.ts`.
   - Nâng cấp `ProfileScreen`: Cover Banner + fallback Avatar chuẩn xác (kèm initials + 4 preset ảnh offline) + 6 Achievements động + biểu đồ Analytics thật (`7-Day XP` & `Quiz & AI Accuracy`, xóa bỏ `mockQuizEntries`).
   - Xác nhận `npx tsc --noEmit` exit `0`, Metro `200` (`10.53 MB`), `git diff` trống trên `package.json` & `android/`. Rollback nhanh: `git reset --hard pre-ui-polish`.
+- [x] **UI Polish v2 (`ui-polish-v2`)**:
+  - Bottom Bar đổi sang `InstagramPillTabBar` (viên thuốc nổi bo tròn 5 icon không chữ, highlight capsule `#E0F2FE`, tab Profile hiển thị `UserAvatar` thu nhỏ).
+  - Trích xuất 51 ảnh frame thật từ video ký hiệu (`assets/sign_thumbs/*.jpg` + `src/utils/signThumbMap.ts` + Cloudinary `.jpg` fallback) thay cho ô chữ cái cũ trên `DictionaryScreen` và `HomeScreen` `Daily Signs`.
+  - Làm đầy đặn `HomeScreen` (Daily Camera Goal, Featured Roleplay Spotlight, Creator Studio promo, ASL Grammar Tip) và hợp nhất avatar qua `src/components/common/UserAvatar.tsx`.
+  - Xác nhận `npx tsc --noEmit` exit `0` và Metro `HTTP 200` (`10,598,945` bytes).

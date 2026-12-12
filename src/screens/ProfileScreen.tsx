@@ -24,30 +24,12 @@ import { flashcardService } from '../services/flashcard.service';
 import { learningService } from '../services/learning.service';
 import { FlashCardProgress, LearningPath, UserProgress } from '../types/data.types';
 import { ILLUSTRATIONS } from '../assets/illustrations';
-
-const PRESET_AVATARS = [
-  { key: 'preset:hero', label: 'Signer', source: ILLUSTRATIONS.homeHeroAsl },
-  { key: 'preset:coffee', label: 'Cafe', source: ILLUSTRATIONS.roleplayCoffee },
-  { key: 'preset:colors', label: 'Palette', source: ILLUSTRATIONS.roleplayColors },
-  { key: 'preset:studio', label: 'Studio', source: ILLUSTRATIONS.studioHub },
-] as const;
-
-function isValidHttpUri(uri?: string | null): uri is string {
-  return Boolean(uri && /^https?:\/\//i.test(uri.trim()));
-}
-
-function getPresetAvatarSource(uri?: string | null) {
-  if (!uri) return null;
-  const match = PRESET_AVATARS.find((p) => p.key === uri.trim());
-  return match?.source ?? null;
-}
-
-function getUserInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'SB';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import {
+  UserAvatar,
+  PRESET_AVATARS,
+  isValidHttpImageUri,
+  getPresetAvatarSource,
+} from '../components/common/UserAvatar';
 
 const translateTitle = (title: string) => {
   const t = title.toLowerCase();
@@ -141,7 +123,6 @@ export default function ProfileScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
   const { user, setUser } = useAuthStore();
   const { progress } = useProgress();
-  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [analyticsTab, setAnalyticsTab] = useState<'weekly' | 'scores'>('weekly');
 
   const settingsList = React.useMemo(() => {
@@ -271,18 +252,12 @@ export default function ProfileScreen({ navigation }: any) {
   const rawAvatarCandidate =
     getPresetAvatarSource(profileData?.photoURL)
       ? profileData?.photoURL
-      : isValidHttpUri(profileData?.photoURL)
+      : isValidHttpImageUri(profileData?.photoURL)
         ? profileData.photoURL
-        : isValidHttpUri(user?.photoURL)
+        : isValidHttpImageUri(user?.photoURL)
           ? user.photoURL
           : null;
 
-  useEffect(() => {
-    setAvatarLoadFailed(false);
-  }, [rawAvatarCandidate]);
-
-  const presetSource = getPresetAvatarSource(rawAvatarCandidate);
-  const userInitials = getUserInitials(displayName);
   const userLevel = Math.floor((progress?.totalXP || 0) / 100) + 1;
 
   const achievements = ACHIEVEMENTS_DATA.map((ach) => ({
@@ -425,24 +400,13 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
 
             <View style={styles.avatarOverlapWrap}>
-              <LinearGradient
-                colors={['#2DC7FF', '#0284C7']}
-                style={styles.avatarRing}
-              >
-                {presetSource ? (
-                  <Image source={presetSource} style={styles.avatarImage} resizeMode="cover" />
-                ) : rawAvatarCandidate && !avatarLoadFailed ? (
-                  <Image
-                    source={{ uri: rawAvatarCandidate }}
-                    style={styles.avatarImage}
-                    onError={() => setAvatarLoadFailed(true)}
-                  />
-                ) : (
-                  <LinearGradient colors={['#E0F2FE', '#BAE6FD']} style={styles.avatarFallbackBox}>
-                    <Text style={styles.avatarInitials}>{userInitials}</Text>
-                  </LinearGradient>
-                )}
-              </LinearGradient>
+              <UserAvatar
+                photoURL={rawAvatarCandidate}
+                fallbackPhotoURL={user?.photoURL}
+                displayName={displayName}
+                size={90}
+                ringWidth={3.5}
+              />
             </View>
 
             <Text style={styles.profileName}>{displayName}</Text>
@@ -845,21 +809,12 @@ export default function ProfileScreen({ navigation }: any) {
             <ScrollView contentContainerStyle={styles.modalScrollContent} showsVerticalScrollIndicator={false}>
               {/* Profile Image Preview + Preset Picker */}
               <View style={styles.modalAvatarContainer}>
-                <LinearGradient colors={['#2DC7FF', '#00A3E0']} style={styles.modalAvatarRing}>
-                  {getPresetAvatarSource(editPhoto) ? (
-                    <Image
-                      source={getPresetAvatarSource(editPhoto)!}
-                      style={styles.modalAvatarImage}
-                      resizeMode="cover"
-                    />
-                  ) : isValidHttpUri(editPhoto) ? (
-                    <Image source={{ uri: editPhoto.trim() }} style={styles.modalAvatarImage} />
-                  ) : (
-                    <LinearGradient colors={['#E0F2FE', '#BAE6FD']} style={styles.avatarFallbackBox}>
-                      <Text style={styles.avatarInitials}>{getUserInitials(editName || displayName)}</Text>
-                    </LinearGradient>
-                  )}
-                </LinearGradient>
+                <UserAvatar
+                  photoURL={editPhoto}
+                  displayName={editName || displayName}
+                  size={88}
+                  ringWidth={3}
+                />
                 <Text style={styles.avatarPreviewText}>Tap a preset or paste an image link</Text>
                 <View style={styles.presetAvatarRow}>
                   {PRESET_AVATARS.map((preset) => {

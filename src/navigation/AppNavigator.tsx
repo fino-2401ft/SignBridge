@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
+import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import * as Notifications from 'expo-notifications';
 export const navigationRef = createNavigationContainerRef();
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/theme';
+import { UserAvatar } from '../components/common/UserAvatar';
 
 // Firebase auth listener
 import { subscribeToAuthState, configureGoogleSignIn, getUserProfile } from '../services/auth.service';
@@ -57,49 +58,88 @@ function LoadingScreen() {
   );
 }
 
-function MainTabNavigator() {
+function InstagramPillTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { user } = useAuthStore();
+
+  return (
+    <View
+      style={[
+        styles.pillDockWrap,
+        { paddingBottom: Math.max(insets.bottom, 10) },
+      ]}
+    >
+      <View style={styles.pillCapsule}>
+        {state.routes.map((route, index) => {
+          const isFocused = state.index === index;
+          const { options } = descriptors[route.key];
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
+
+          const onLongPress = () => {
+            navigation.emit({
+              type: 'tabLongPress',
+              target: route.key,
+            });
+          };
+
+          let iconName: keyof typeof Ionicons.glyphMap = 'home';
+          if (route.name === 'Home') iconName = isFocused ? 'home' : 'home-outline';
+          else if (route.name === 'Learn') iconName = isFocused ? 'map' : 'map-outline';
+          else if (route.name === 'Practice') iconName = isFocused ? 'videocam' : 'videocam-outline';
+          else if (route.name === 'Translate') iconName = isFocused ? 'scan' : 'scan-outline';
+
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? route.name}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              activeOpacity={0.75}
+              style={styles.pillTabBtn}
+            >
+              <View style={[styles.pillIconHolder, isFocused && styles.pillIconHolderActive]}>
+                {route.name === 'Profile' ? (
+                  <UserAvatar
+                    photoURL={user?.photoURL}
+                    displayName={user?.displayName || user?.email?.split('@')[0]}
+                    size={28}
+                    ringWidth={isFocused ? 2.2 : 1.2}
+                    ringColors={isFocused ? ['#0EA5E9', '#0284C7'] : ['#CBD5E1', '#94A3B8']}
+                    fontSize={10}
+                  />
+                ) : (
+                  <Ionicons
+                    name={iconName}
+                    size={23}
+                    color={isFocused ? '#0284C7' : '#64748B'}
+                  />
+                )}
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function MainTabNavigator() {
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName: keyof typeof Ionicons.glyphMap = 'home';
-          if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
-          else if (route.name === 'Learn') iconName = focused ? 'map' : 'map-outline';
-          else if (route.name === 'Practice') iconName = focused ? 'videocam' : 'videocam-outline';
-          else if (route.name === 'Translate') iconName = focused ? 'scan' : 'scan-outline';
-          else if (route.name === 'Profile') iconName = focused ? 'person' : 'person-outline';
-          return <Ionicons name={iconName} size={focused ? 22 : 20} color={color} />;
-        },
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: '#64748B',
-        tabBarStyle: {
-          height: TAB_BAR_HEIGHT + Math.max(insets.bottom, 8),
-          backgroundColor: '#FFFFFF',
-          borderTopWidth: 1,
-          borderTopColor: '#E2E8F0',
-          elevation: 8,
-          shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 8,
-          paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 6,
-        },
-        tabBarItemStyle: {
-          paddingVertical: 2,
-        },
-        tabBarLabelStyle: {
-          fontFamily: 'Inter',
-          fontSize: 10.5,
-          fontWeight: '600',
-          marginTop: 2,
-        },
-        tabBarIconStyle: {
-          marginTop: 1,
-        },
-      })}
+      tabBar={(props) => <InstagramPillTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Learn" component={LearningPathScreen} />
@@ -218,5 +258,42 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: COLORS.background,
+  },
+  pillDockWrap: {
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 14,
+    paddingTop: 6,
+  },
+  pillCapsule: {
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 6,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  pillTabBtn: {
+    flex: 1,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pillIconHolder: {
+    width: 48,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pillIconHolderActive: {
+    backgroundColor: '#E0F2FE',
   },
 });

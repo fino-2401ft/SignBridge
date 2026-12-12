@@ -17,21 +17,24 @@ import { useProgress } from '../hooks/useProgress';
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
 import { learningService } from '../services/learning.service';
 import { ILLUSTRATIONS } from '../assets/illustrations';
+import { UserAvatar } from '../components/common/UserAvatar';
+import { resolveSignThumbnail } from '../utils/signThumbMap';
 
 const { width } = Dimensions.get('window');
-const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80';
 
 const QUICK_ACTIONS = [
-  { id: '1', icon: 'book' as const, label: 'Dictionary', subtitle: 'Browse ASL signs', color: '#0284C7', bg: '#E0F2FE', screen: 'Dictionary' },
-  { id: '2', icon: 'videocam' as const, label: 'AI Practice', subtitle: 'Live camera coach', color: '#0EA5E9', bg: '#E0F7FF', screen: 'Practice' },
-  { id: '3', icon: 'chatbubbles' as const, label: 'Roleplay', subtitle: 'Real-world dialogs', color: '#059669', bg: '#ECFDF5', screen: 'RoleplayHub' },
-  { id: '4', icon: 'scan' as const, label: 'Translate', subtitle: 'Sign to text live', color: '#6366F1', bg: '#EEF2FF', screen: 'Translate' },
+  { id: '1', icon: 'book' as const, label: 'Dictionary', subtitle: 'Browse signs', color: '#0284C7', bg: '#E0F2FE', screen: 'Dictionary' },
+  { id: '2', icon: 'videocam' as const, label: 'AI Practice', subtitle: 'Camera coach', color: '#0EA5E9', bg: '#E0F7FF', screen: 'Practice' },
+  { id: '3', icon: 'chatbubbles' as const, label: 'Roleplay', subtitle: 'Real dialogs', color: '#059669', bg: '#ECFDF5', screen: 'RoleplayHub' },
+  { id: '4', icon: 'scan' as const, label: 'Translate', subtitle: 'Sign to text', color: '#6366F1', bg: '#EEF2FF', screen: 'Translate' },
 ];
 
 const DAILY_SIGNS = [
-  { id: '1', iconName: 'hand-left-outline' as const, word: 'Hello', category: 'Greetings', accent: '#0EA5E9', tint: '#E0F2FE' },
-  { id: '2', iconName: 'heart-outline' as const, word: 'Thank You', category: 'Polite', accent: '#10B981', tint: '#ECFDF5' },
-  { id: '3', iconName: 'water-outline' as const, word: 'Water', category: 'Daily Life', accent: '#0284C7', tint: '#F0F9FF' },
+  { id: 'hello', word: 'Hello', category: 'Greetings', accent: '#0EA5E9', tint: '#E0F2FE' },
+  { id: 'thankyou', word: 'Thank You', category: 'Polite', accent: '#10B981', tint: '#ECFDF5' },
+  { id: 'please', word: 'Please', category: 'Greetings', accent: '#0284C7', tint: '#F0F9FF' },
+  { id: 'blue', word: 'Blue', category: 'Colors', accent: '#2563EB', tint: '#EFF6FF' },
+  { id: 'home', word: 'Home', category: 'Daily Life', accent: '#D97706', tint: '#FFFBEB' },
 ];
 
 export default function HomeScreen({ navigation }: any) {
@@ -124,19 +127,15 @@ export default function HomeScreen({ navigation }: any) {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.profileAvatar}
               onPress={() => navigation.navigate('Profile')}
               activeOpacity={0.8}
             >
-              <LinearGradient
-                colors={['#2DC7FF', '#00A3E0']}
-                style={styles.avatarGradientRing}
-              >
-                <Image
-                  source={{ uri: user?.photoURL || DEFAULT_AVATAR }}
-                  style={styles.homeAvatarImage}
-                />
-              </LinearGradient>
+              <UserAvatar
+                photoURL={user?.photoURL}
+                displayName={displayName}
+                size={44}
+                ringWidth={2.5}
+              />
             </TouchableOpacity>
           </Animatable.View>
 
@@ -250,35 +249,153 @@ export default function HomeScreen({ navigation }: any) {
             </View>
           </Animatable.View>
 
-          {/* Daily Signs */}
-          <Animatable.View animation="fadeInUp" delay={400} style={{ width: '100%', maxWidth: 600, alignSelf: 'center' }}>
+          {/* Daily Signs with Real Video Thumbnails */}
+          <Animatable.View animation="fadeInUp" delay={360} style={{ width: '100%', maxWidth: 600, alignSelf: 'center' }}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Daily Signs</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Dictionary')}>
                 <Text style={styles.seeAll}>Browse All</Text>
               </TouchableOpacity>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {DAILY_SIGNS.map((sign, index) => (
-                <Animatable.View key={sign.id} animation="fadeInRight" delay={450 + index * 80}>
-                  <TouchableOpacity
-                    style={styles.signCard}
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate('Dictionary')}
-                  >
-                    <View style={styles.signBlur}>
-                      <View style={[styles.signIconWrap, { backgroundColor: sign.tint }]}>
-                        <Ionicons name={sign.iconName} size={24} color={sign.accent} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+              {DAILY_SIGNS.map((sign, index) => {
+                const thumbSource = resolveSignThumbnail(sign.id);
+                return (
+                  <Animatable.View key={sign.id} animation="fadeInRight" delay={400 + index * 60}>
+                    <TouchableOpacity
+                      style={styles.signCard}
+                      activeOpacity={0.85}
+                      onPress={() => navigation.navigate('Dictionary')}
+                    >
+                      <View style={styles.signThumbWrap}>
+                        {thumbSource ? (
+                          <Image source={thumbSource} style={styles.signThumbImg} resizeMode="cover" />
+                        ) : (
+                          <View style={[styles.signIconWrap, { backgroundColor: sign.tint }]}>
+                            <Ionicons name="hand-left-outline" size={24} color={sign.accent} />
+                          </View>
+                        )}
+                        <View style={styles.signPlayDot}>
+                          <Ionicons name="play" size={11} color="#FFFFFF" style={{ marginLeft: 1 }} />
+                        </View>
                       </View>
-                      <Text style={styles.signWord}>{sign.word}</Text>
-                      <View style={[styles.signCategoryBadge, { backgroundColor: sign.tint }]}>
-                        <Text style={[styles.signCategoryText, { color: sign.accent }]}>{sign.category}</Text>
+                      <View style={styles.signCardBody}>
+                        <Text style={styles.signWord} numberOfLines={1}>{sign.word}</Text>
+                        <View style={[styles.signCategoryBadge, { backgroundColor: sign.tint }]}>
+                          <Text style={[styles.signCategoryText, { color: sign.accent }]}>{sign.category}</Text>
+                        </View>
                       </View>
-                    </View>
-                  </TouchableOpacity>
-                </Animatable.View>
-              ))}
+                    </TouchableOpacity>
+                  </Animatable.View>
+                );
+              })}
             </ScrollView>
+          </Animatable.View>
+
+          {/* Daily AI Camera Challenge Banner */}
+          {(() => {
+            const dailyDone = Math.min(3, progress?.practicedSigns?.length || 0);
+            const dailyPct = Math.round((dailyDone / 3) * 100);
+            return (
+              <Animatable.View animation="fadeInUp" delay={440} style={styles.feedBlock}>
+                <View style={styles.goalCard}>
+                  <View style={styles.goalHeaderRow}>
+                    <View style={styles.goalIconBox}>
+                      <Ionicons name="trophy-outline" size={20} color="#D97706" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.goalTitle}>Daily Camera Goal</Text>
+                      <Text style={styles.goalSub}>
+                        {dailyDone >= 3
+                          ? 'Goal completed — keep your streak going!'
+                          : `Practice ${3 - dailyDone} more AI-ready signs today`}
+                      </Text>
+                    </View>
+                    <Text style={styles.goalCount}>{dailyDone}/3</Text>
+                  </View>
+                  <View style={styles.goalTrack}>
+                    <View style={[styles.goalFill, { width: `${Math.max(8, dailyPct)}%` }]} />
+                  </View>
+                  <TouchableOpacity
+                    style={styles.goalBtn}
+                    activeOpacity={0.85}
+                    onPress={() => navigation.navigate('Practice')}
+                  >
+                    <Ionicons name="videocam-outline" size={15} color="#FFFFFF" />
+                    <Text style={styles.goalBtnText}>Open AI Practice</Text>
+                  </TouchableOpacity>
+                </View>
+              </Animatable.View>
+            );
+          })()}
+
+          {/* Featured Interactive Roleplay Spotlight */}
+          <Animatable.View animation="fadeInUp" delay={480} style={styles.feedBlock}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Featured Dialogue</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('RoleplayHub')}>
+                <Text style={styles.seeAll}>All Scenarios</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={styles.spotlightCard}
+              activeOpacity={0.86}
+              onPress={() =>
+                navigation.navigate('RoleplaySession', { scenarioId: 'coffee_shop_greeting' })
+              }
+            >
+              <Image
+                source={ILLUSTRATIONS.roleplayCoffee}
+                style={styles.spotlightThumb}
+                resizeMode="cover"
+              />
+              <View style={{ flex: 1 }}>
+                <View style={styles.spotlightTag}>
+                  <Text style={styles.spotlightTagText}>Roleplay · +25 XP</Text>
+                </View>
+                <Text style={styles.spotlightTitle}>Morning Coffee Shop</Text>
+                <Text style={styles.spotlightSub} numberOfLines={2}>
+                  Greet the barista, politely request water, and practice natural ASL turns.
+                </Text>
+              </View>
+              <View style={styles.spotlightArrow}>
+                <Ionicons name="arrow-forward" size={16} color="#0284C7" />
+              </View>
+            </TouchableOpacity>
+          </Animatable.View>
+
+          {/* Creator Studio Promo + ASL Grammar Bite */}
+          <Animatable.View animation="fadeInUp" delay={520} style={styles.feedBlock}>
+            <TouchableOpacity
+              style={styles.studioPromoCard}
+              activeOpacity={0.86}
+              onPress={() => navigation.navigate('CreatorStudio')}
+            >
+              <Image
+                source={ILLUSTRATIONS.studioHub}
+                style={styles.studioPromoThumb}
+                resizeMode="cover"
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.studioPromoTitle}>Creator Studio</Text>
+                <Text style={styles.studioPromoSub} numberOfLines={2}>
+                  Build custom ASL flashcards or save community decks to practice offline.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#0284C7" />
+            </TouchableOpacity>
+
+            <View style={styles.tipBanner}>
+              <View style={styles.tipIcon}>
+                <Ionicons name="bulb-outline" size={18} color="#0284C7" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.tipTitle}>ASL Grammar Tip</Text>
+                <Text style={styles.tipBody}>
+                  Raise your eyebrows for Yes/No questions, and furrow them slightly for Wh- questions (Who, What, Where).
+                </Text>
+              </View>
+            </View>
           </Animatable.View>
         </ScrollView>
       </SafeAreaView>
@@ -567,46 +684,236 @@ const styles = StyleSheet.create({
   },
   // Daily Signs
   signCard: {
-    width: 126,
+    width: 148,
     marginRight: 10,
     borderRadius: 16,
     overflow: 'hidden',
-    ...SHADOWS.soft,
-  },
-  signBlur: {
-    padding: 12,
-    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    overflow: 'hidden',
+    ...SHADOWS.soft,
   },
-  signIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+  signThumbWrap: {
+    width: '100%',
+    height: 92,
+    backgroundColor: '#F1F5F9',
+    position: 'relative',
+  },
+  signThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  signPlayDot: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+  },
+  signCardBody: {
+    padding: 10,
+    alignItems: 'flex-start',
+  },
+  signIconWrap: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   signWord: {
-    ...TYPOGRAPHY.labelLarge,
-    color: COLORS.text,
-    marginBottom: 6,
-    fontWeight: 'bold',
+    fontSize: 14,
+    color: '#0F172A',
+    marginBottom: 4,
+    fontWeight: '700',
   },
   signCategoryBadge: {
     backgroundColor: 'rgba(45,199,255,0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: BORDER_RADIUS.pill,
   },
   signCategoryText: {
-    ...TYPOGRAPHY.labelLarge,
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: 'bold',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  feedBlock: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    marginBottom: 14,
+    gap: 10,
+  },
+  goalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...SHADOWS.soft,
+    gap: 10,
+  },
+  goalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  goalIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#FEF3C7',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  goalTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  goalSub: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 1,
+  },
+  goalCount: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#D97706',
+  },
+  goalTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#F1F5F9',
+    overflow: 'hidden',
+  },
+  goalFill: {
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: '#F59E0B',
+  },
+  goalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#0EA5E9',
+    borderRadius: 12,
+    paddingVertical: 10,
+  },
+  goalBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  spotlightCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...SHADOWS.soft,
+  },
+  spotlightThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    backgroundColor: '#F0F9FF',
+  },
+  spotlightTag: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    marginBottom: 4,
+  },
+  spotlightTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  spotlightTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  spotlightSub: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  spotlightArrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E0F2FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  studioPromoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...SHADOWS.soft,
+  },
+  studioPromoThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: '#EFF8FF',
+  },
+  studioPromoTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  studioPromoSub: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  tipBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#F0F9FF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  tipIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#E0F2FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tipTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  tipBody: {
+    fontSize: 12,
+    color: '#334155',
+    marginTop: 2,
+    lineHeight: 17,
   },
   bellButton: {
     borderRadius: 20,

@@ -23,6 +23,8 @@ import { useSignsList, useSignSearch, useCategories } from '../hooks/useDictiona
 import VideoModal from '../components/ui/VideoModal';
 import { parseSentenceToASLGloss } from '../utils/aslGrammarParser';
 import SentencePlayerModal from '../components/ui/SentencePlayerModal';
+import { resolveSignThumbnail } from '../utils/signThumbMap';
+import { AI_SUPPORTED_SIGN_IDS } from '../data/aslCurriculum';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -241,44 +243,58 @@ export const DictionaryScreen = () => {
     </>
   );
 
-  // ── Sign Card ──────────────────────────────────────────────────
-  const renderSignCard = ({ item, index }: { item: Sign; index: number }) => (
-    <Animatable.View animation="fadeInUp" delay={index * 40} useNativeDriver>
-      <TouchableOpacity style={[styles.card, { width: cardWidth }]} onPress={() => openModal(item)} activeOpacity={0.75}>
-        {/* Thumbnail or Icon placeholder */}
-        <View style={[styles.thumbWrap, { height: cardWidth * 0.6 }]}>
-          <LinearGradient
-            colors={GET_LETTER_GRADIENT(item.title || 'A')}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          >
-            <View style={styles.placeholderInner}>
-              <Text style={[styles.placeholderLetter, { color: GET_LETTER_COLOR(item.title || 'A') }]}>
-                {item.title.substring(0, 2).toUpperCase()}
-              </Text>
-            </View>
-          </LinearGradient>
-          {/* Play overlay */}
-          <View style={styles.playOverlay}>
-            <Ionicons name="play-circle" size={30} color="rgba(255,255,255,0.9)" />
-          </View>
-          {/* Difficulty badge */}
-          <View style={[styles.badge, { backgroundColor: getDiffColor(item.difficulty) }]}>
-            <Text style={styles.badgeText}>{item.difficulty}</Text>
-          </View>
-        </View>
+  const renderSignCard = ({ item, index }: { item: Sign; index: number }) => {
+    const thumbSource = resolveSignThumbnail(item.id, item.videoURL);
+    const aiReady = AI_SUPPORTED_SIGN_IDS.has(item.id.toLowerCase());
+    const diffColor = getDiffColor(item.difficulty);
 
-        {/* Card content */}
-        <View style={styles.cardContent}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
-            <Text style={styles.cardCategory}>{item.category}</Text>
+    return (
+      <Animatable.View animation="fadeInUp" delay={Math.min(index, 8) * 35} useNativeDriver>
+        <TouchableOpacity
+          style={[styles.card, { width: cardWidth }]}
+          onPress={() => openModal(item)}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.thumbWrap, { height: cardWidth * 0.64 }]}>
+            {thumbSource ? (
+              <Image source={thumbSource} style={styles.thumb} resizeMode="cover" />
+            ) : (
+              <LinearGradient
+                colors={['#EFF6FF', '#E0F2FE']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.thumbFallback}
+              >
+                <Ionicons name="hand-left-outline" size={28} color="#0284C7" />
+              </LinearGradient>
+            )}
+
+            {aiReady ? (
+              <View style={styles.aiReadyTag}>
+                <Ionicons name="videocam" size={10} color="#FFFFFF" />
+                <Text style={styles.aiReadyText}>AI</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.playPill}>
+              <Ionicons name="play" size={13} color="#FFFFFF" style={{ marginLeft: 1 }} />
+            </View>
           </View>
-        </View>
-      </TouchableOpacity>
-    </Animatable.View>
-  );
+
+          <View style={styles.cardContent}>
+            <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
+            <View style={styles.cardMetaRow}>
+              <Text style={styles.cardCategory} numberOfLines={1}>{item.category}</Text>
+              <View style={styles.diffInline}>
+                <View style={[styles.diffDot, { backgroundColor: diffColor }]} />
+                <Text style={styles.diffLabel}>{item.difficulty}</Text>
+              </View>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Animatable.View>
+    );
+  };
 
   // ── Empty / Error States ───────────────────────────────────────
   const ListEmpty = () => (
@@ -469,65 +485,90 @@ const styles = StyleSheet.create({
 
   // Card
   card: {
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderRadius: BORDER_RADIUS.md,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.5)',
-    ...SHADOWS.soft,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   thumbWrap: {
     width: '100%',
-    backgroundColor: COLORS.surfaceHighlight,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
     position: 'relative',
     overflow: 'hidden',
   },
-  placeholderInner: {
-    flex: 1,
+  thumbFallback: {
+    width: '100%',
+    height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  placeholderLetter: {
-    fontFamily: 'Poppins-Bold',
-    fontSize: 34,
-    fontWeight: 'bold',
-    opacity: 0.85,
   },
   thumb: {
     width: '100%',
     height: '100%',
   },
-  thumbEmoji: { fontSize: 40 },
-  playOverlay: {
+  aiReadyTag: {
     position: 'absolute',
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.15)',
-  },
-  badge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  badgeText: {
-    ...TYPOGRAPHY.labelSmall,
-    color: '#FFF',
-    fontSize: 9,
-  },
-  cardContent: {
+    top: 8,
+    left: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
-    gap: 8,
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(14, 165, 233, 0.92)',
   },
-  cardEmoji: { fontSize: 20 },
+  aiReadyText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
+  },
+  playPill: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  cardContent: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  cardMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  diffInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  diffDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  diffLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
   cardTitle: {
     ...TYPOGRAPHY.labelLarge,
     color: COLORS.text,
