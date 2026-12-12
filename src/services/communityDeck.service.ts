@@ -287,5 +287,38 @@ export const communityDeckService = {
       console.warn('[communityDeck.service] Failed to increment practiceCount:', err);
     });
   },
+
+  cloneDeckToMyDecks: async (
+    sourceDeck: CommunityDeck,
+    userId: string,
+    authorName: string,
+  ): Promise<CommunityDeck> => {
+    const cleanIds = Array.from(new Set(sourceDeck.signIds)).slice(0, 15);
+    const now = Date.now();
+    const deckRef = doc(collection(db, DECKS_COLLECTION));
+    const baseTitle = sourceDeck.title.replace(/\s*\(Saved\)$/i, '').trim();
+    const cloned: CommunityDeck = {
+      id: deckRef.id,
+      title: `${baseTitle} (Saved)`,
+      description: sourceDeck.description,
+      authorId: userId,
+      authorName: authorName.trim() || 'ASL Learner',
+      isPublic: false,
+      tags: sourceDeck.tags,
+      signIds: cleanIds,
+      aiReadyCount: countAiReadySigns(cleanIds),
+      exercises:
+        sourceDeck.exercises.length > 0
+          ? sourceDeck.exercises
+          : autoGenerateExercises(cleanIds),
+      likesCount: 0,
+      likedBy: [],
+      practiceCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await setDoc(deckRef, cloned);
+    return cloned;
+  },
 };
 

@@ -117,22 +117,39 @@ export const LearningPathScreen = () => {
             </View>
           </View>
 
-          <TouchableOpacity
-            style={styles.creatorEntryCard}
-            onPress={() => navigation.navigate('CreatorStudio')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.creatorEntryIcon}>
-              <Ionicons name="albums-outline" size={20} color="#0284C7" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.creatorEntryTitle}>Creator Studio</Text>
-              <Text style={styles.creatorEntrySub}>
-                Build custom decks & practice community packs
+          <View style={styles.hubRow}>
+            <TouchableOpacity
+              style={styles.hubCard}
+              onPress={() => navigation.navigate('CreatorStudio')}
+              activeOpacity={0.85}
+            >
+              <View style={styles.creatorEntryIcon}>
+                <Ionicons name="albums-outline" size={19} color="#0284C7" />
+              </View>
+              <Text style={styles.creatorEntryTitle} numberOfLines={1}>
+                Creator Studio
               </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
+              <Text style={styles.creatorEntrySub} numberOfLines={1}>
+                Custom ASL decks
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.hubCard}
+              onPress={() => navigation.navigate('RoleplayHub')}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.creatorEntryIcon, { backgroundColor: '#ECFDF5' }]}>
+                <Ionicons name="chatbubbles-outline" size={19} color="#059669" />
+              </View>
+              <Text style={styles.creatorEntryTitle} numberOfLines={1}>
+                Roleplay Studio
+              </Text>
+              <Text style={styles.creatorEntrySub} numberOfLines={1}>
+                Dialogues & AI Tutor
+              </Text>
+            </TouchableOpacity>
+          </View>
         </Animatable.View>
 
         {/* Level List */}
@@ -344,25 +361,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     ...SHADOWS.soft,
   },
-  creatorEntryCard: {
+  hubRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    gap: 10,
     marginTop: 10,
+  },
+  hubCard: {
+    flex: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    gap: 4,
   },
   creatorEntryIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: '#E0F2FE',
     justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 4,
   },
   creatorEntryTitle: {
     fontSize: 14,
@@ -372,7 +393,6 @@ const styles = StyleSheet.create({
   creatorEntrySub: {
     fontSize: 12,
     color: '#475569',
-    marginTop: 1,
   },
   progressRow: {
     flexDirection: 'row',

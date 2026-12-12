@@ -33,6 +33,7 @@ export const CreatorStudioScreen: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [communityFilter, setCommunityFilter] = useState<CommunityFilter>('all');
+  const [savingDeckId, setSavingDeckId] = useState<string | null>(null);
 
   const loadDecks = useCallback(
     async (isRefresh = false) => {
@@ -124,6 +125,36 @@ export const CreatorStudioScreen: React.FC = () => {
       );
     },
     [user?.uid],
+  );
+
+  const handleSaveToMyDecks = useCallback(
+    async (deck: CommunityDeck) => {
+      if (!user?.uid) {
+        Alert.alert('Sign In Required', 'Please sign in to save community decks.');
+        return;
+      }
+      setSavingDeckId(deck.id);
+      try {
+        const myName =
+          user.displayName || user.email?.split('@')[0] || 'ASL Learner';
+        const cloned = await communityDeckService.cloneDeckToMyDecks(
+          deck,
+          user.uid,
+          myName,
+        );
+        setMyDecks((prev) => [cloned, ...prev]);
+        Alert.alert(
+          'Saved to My Decks',
+          `"${cloned.title}" has been added to your private My Decks tab.`,
+        );
+      } catch (err) {
+        console.error('[CreatorStudio] Save to My Decks failed:', err);
+        Alert.alert('Save Failed', 'Could not save this deck. Please try again.');
+      } finally {
+        setSavingDeckId(null);
+      }
+    },
+    [user?.uid, user?.displayName, user?.email],
   );
 
   const handleToggleLike = useCallback(
@@ -318,6 +349,20 @@ export const CreatorStudioScreen: React.FC = () => {
           >
             <Ionicons name="videocam-outline" size={16} color="#FFFFFF" />
             <Text style={styles.primaryBtnText}>Practice Now</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.secondaryBtn}
+            onPress={() => handleSaveToMyDecks(item)}
+            disabled={savingDeckId === item.id}
+            activeOpacity={0.8}
+          >
+            {savingDeckId === item.id ? (
+              <ActivityIndicator size="small" color="#0284C7" />
+            ) : (
+              <Ionicons name="bookmark-outline" size={16} color="#0284C7" />
+            )}
+            <Text style={[styles.secondaryBtnText, { color: '#0284C7' }]}>Save</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

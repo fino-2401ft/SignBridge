@@ -36,6 +36,8 @@ import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import AdminPanelScreen from '../screens/AdminPanelScreen';
 import { CreatorStudioScreen } from '../screens/CreatorStudioScreen';
 import { DeckEditorScreen } from '../screens/DeckEditorScreen';
+import { RoleplayHubScreen } from '../screens/RoleplayHubScreen';
+import { RoleplaySessionScreen } from '../screens/RoleplaySessionScreen';
 // AIChatScreen is the HelpSupportScreen reused as a bottom tab
 import AIChatScreen from '../screens/HelpSupportScreen';
 
@@ -208,6 +210,8 @@ export default function AppNavigator() {
             <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
             <Stack.Screen name="CreatorStudio" component={CreatorStudioScreen} />
             <Stack.Screen name="DeckEditor" component={DeckEditorScreen} />
+            <Stack.Screen name="RoleplayHub" component={RoleplayHubScreen} />
+            <Stack.Screen name="RoleplaySession" component={RoleplaySessionScreen} />
             {user?.role === 'ADMIN' && (
               <Stack.Screen name="AdminPanel" component={AdminPanelScreen} />
             )}

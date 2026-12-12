@@ -28,7 +28,7 @@ import { learningService } from '../services/learning.service';
 import { getSignsByCategory } from '../services/dictionary.service';
 import { enrichSign } from '../data/aslCurriculum';
 import { useProgress } from '../hooks/useProgress';
-import { FLOATS_PER_FRAME } from '../ml/islrContract';
+import { FLOATS_PER_FRAME, trimIdleHandFrames } from '../ml/islrContract';
 import { useOnDeviceIslr } from '../ml/useOnDeviceIslr';
 import { LiveCameraHud, type LiveCameraHudHandle } from '../components/camera/LiveCameraHud';
 import VideoModal from '../components/ui/VideoModal';
@@ -434,7 +434,11 @@ export const PracticeScreen: React.FC = () => {
       return;
     }
 
-    const result = evaluateSequence(frames);
+    const trimmedFrames = trimIdleHandFrames(frames);
+    const result = evaluateSequence(trimmedFrames, {
+      minConfidence: 0.42,
+      minMargin: 0.08,
+    });
     if (!result) {
       setPracticeState({
         kind: 'feedback',

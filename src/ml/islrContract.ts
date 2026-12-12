@@ -304,6 +304,39 @@ export function computeHandMetrics(frames: readonly Float32Array[]): {
 }
 
 /**
+ * Trims leading and trailing frames that contain neither hand so 30-frame resampling
+ * focuses on the active signing gesture rather than idle setup/exit frames.
+ */
+export function trimIdleHandFrames(
+  frames: readonly Float32Array[],
+): readonly Float32Array[] {
+  if (frames.length <= 6) {
+    return frames;
+  }
+
+  let firstIdx = -1;
+  let lastIdx = -1;
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i];
+    if (f.length < FLOATS_PER_FRAME) continue;
+    const hasLeft = isLandmarkRangePresent(f, LEFT_HAND_START, HAND_LANDMARK_COUNT);
+    const hasRight = isLandmarkRangePresent(f, RIGHT_HAND_START, HAND_LANDMARK_COUNT);
+    if (hasLeft || hasRight) {
+      if (firstIdx === -1) firstIdx = i;
+      lastIdx = i;
+    }
+  }
+
+  if (firstIdx === -1 || lastIdx - firstIdx + 1 < 4) {
+    return frames;
+  }
+
+  const start = Math.max(0, firstIdx - 1);
+  const end = Math.min(frames.length, lastIdx + 2);
+  return frames.slice(start, end);
+}
+
+/**
  * IEEE 754 round-half-to-even so uniform index selection matches NumPy `np.rint`.
  */
 function roundHalfToEven(value: number): number {

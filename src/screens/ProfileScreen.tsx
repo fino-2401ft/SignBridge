@@ -46,6 +46,7 @@ const ACHIEVEMENTS_DATA = [
 type IconName = keyof typeof Ionicons.glyphMap;
 const SETTINGS: { icon: IconName; label: string; color?: string; action: string }[] = [
   { icon: 'albums-outline', label: 'Creator Studio', action: 'CreatorStudio' },
+  { icon: 'chatbubbles-outline', label: 'Interactive Roleplay', action: 'RoleplayHub' },
   { icon: 'notifications-outline', label: 'Notifications', action: 'Notifications' },
   { icon: 'help-circle-outline', label: 'Help & Support', action: 'HelpSupport' },
   { icon: 'shield-outline', label: 'Privacy Policy', action: 'PrivacyPolicy' },
