@@ -77,3 +77,10 @@
   - Trích xuất 51 ảnh frame thật từ video ký hiệu (`assets/sign_thumbs/*.jpg` + `src/utils/signThumbMap.ts` + Cloudinary `.jpg` fallback) thay cho ô chữ cái cũ trên `DictionaryScreen` và `HomeScreen` `Daily Signs`.
   - Làm đầy đặn `HomeScreen` (Daily Camera Goal, Featured Roleplay Spotlight, Creator Studio promo, ASL Grammar Tip) và hợp nhất avatar qua `src/components/common/UserAvatar.tsx`.
   - Xác nhận `npx tsc --noEmit` exit `0` và Metro `HTTP 200` (`10,598,945` bytes).
+
+## 2026-12-12 - Live Two-Way Bridge Phase 1
+
+- Local annotated baseline `pre-live-bridge` points to `5b9ffb5`. Tasks 1-5 implemented in the working tree on main.
+- Translate offers Live Bridge and Quick Sign. Signed turns appear immediately, with asynchronous naturalization and voice playback. Typed or recorded replies use the sign video sequencer.
+- TypeScript exited 0, all four service tests passed, Android Metro returned HTTP 200 (10,657,715 bytes), and the protected native/package diff was empty.
+- Pending Samsung S23 acceptance: live mic/TTS, interruption and camera resume, remote/missing media, partner flip and airplane-mode conversation. The Phase 1 acceptance tag awaits device testing.

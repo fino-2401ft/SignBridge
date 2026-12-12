@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
+  AppState,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
@@ -25,6 +28,11 @@ import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/th
 import { FLOATS_PER_FRAME } from '../ml/islrContract';
 import { useOnDeviceIslr } from '../ml/useOnDeviceIslr';
 import { LiveCameraHud, type LiveCameraHudHandle } from '../components/camera/LiveCameraHud';
+
+import { useLiveBridge } from '../hooks/useLiveBridge';
+import { BridgeConversationList } from '../components/bridge/BridgeConversationList';
+import { BridgeButton, SignSequencePlayer } from '../components/bridge/SignSequencePlayer';
+import { speakTextWithGeminiTts } from '../services/bridgeAudio.service';
 
 type CameraMode = 'mobile' | 'pc';
 type GesturePhase = 'idle' | 'waiting' | 'signing' | 'cooldown';
@@ -89,8 +97,18 @@ function formatSignWord(rawLabel: string): string {
 }
 
 export const TranslationScreen: React.FC = () => {
-  const insets = useSafeAreaInsets();
+
   const isFocused = useIsFocused();
+  const [live, setLive] = useState(true);
+  const [foreground, setForeground] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setForeground(state !== 'background'));
+    return () => subscription.remove();
+  }, []);
+  const bridge = useLiveBridge(isFocused && foreground, live);
+  const paused = !foreground || bridge.mic !== 'idle' || !!bridge.partner;
+  const liveScroll = useRef<ScrollView>(null);
+  const lastScrolledMessage = useRef(0);
   const { hasPermission, requestPermission } = useCameraPermission();
   const [facing, setFacing] = useState<'front' | 'back'>('front');
   const device = useCameraDevice(facing);
@@ -132,8 +150,8 @@ export const TranslationScreen: React.FC = () => {
   });
 
   useEffect(() => {
-    isTranslatingRef.current = isTranslating;
-  }, [isTranslating]);
+    isTranslatingRef.current = isTranslating && !paused;
+  }, [isTranslating, paused]);
 
   useEffect(() => {
     cameraModeRef.current = cameraMode;
@@ -147,18 +165,21 @@ export const TranslationScreen: React.FC = () => {
   // Sync shared value telling worklet whether to copy 1629 floats
   useEffect(() => {
     captureCoordsSV.value =
-      isFocused &&
+      isFocused && !paused &&
       cameraMode === 'mobile' &&
       isTranslating &&
       gesturePhase !== 'cooldown' &&
       modelState === 'loaded';
-  }, [isFocused, cameraMode, isTranslating, gesturePhase, modelState, captureCoordsSV]);
+  }, [isFocused, paused, cameraMode, isTranslating, gesturePhase, modelState, captureCoordsSV]);
 
   // Reset translation stream cleanly when leaving screen or switching mode
   useEffect(() => {
-    if (!isFocused) {
-      setIsTranslating(false);
-      setPhase('idle');
+    if (!isFocused || paused) {
+      if (!isFocused || !foreground) setIsTranslating(false);
+      setPhase(isFocused && paused && foreground ? 'waiting' : 'idle');
+      if (isFocused && paused && foreground && isTranslating) {
+        setStatusMessage('Camera paused for audio/video');
+      }
       gestureFramesRef.current = [];
       pauseStartMsRef.current = null;
       prevWristRef.current = null;
@@ -167,8 +188,10 @@ export const TranslationScreen: React.FC = () => {
         wsRef.current.close();
         wsRef.current = null;
       }
+    } else if (isTranslating && cameraMode === 'mobile') {
+      setStatusMessage('Waiting for sign...');
     }
-  }, [isFocused, setPhase]);
+  }, [isFocused, foreground, paused, isTranslating, cameraMode, setPhase]);
 
   // Optional PC Webcam WebSocket stream (only active when cameraMode === 'pc' && isTranslating)
   useEffect(() => {
@@ -416,10 +439,7 @@ export const TranslationScreen: React.FC = () => {
 
     if (cameraMode === 'mobile') {
       if (modelState !== 'loaded' || !pluginReady) {
-        Alert.alert(
-          'AI Model Loading',
-          'Offline ISLR model is still initializing. Please try again in a second.',
-        );
+        setStatusMessage('Offline AI is loading. Try again shortly.');
         return;
       }
       gestureFramesRef.current = [];
@@ -447,13 +467,17 @@ export const TranslationScreen: React.FC = () => {
 
   const sentenceText = useMemo(() => sentenceWords.join(' '), [sentenceWords]);
 
-  const handleSpeak = useCallback(() => {
-    if (!sentenceText) {
-      Alert.alert('Nothing to Speak', 'Sign one or more ASL words first.');
-      return;
+  function handleSendAndSpeak() {
+    if (!sentenceWords.length || paused) return;
+    if (live) {
+      void bridge.sendSigned(sentenceWords);
+      handleClear();
+    } else {
+      void speakTextWithGeminiTts(sentenceText).then(result => {
+        if (result.reason) setStatusMessage(result.reason);
+      });
     }
-    Alert.alert('Translated Sentence', sentenceText, [{ text: 'OK' }]);
-  }, [sentenceText]);
+  }
 
   const handleSwitchMode = useCallback(
     (mode: CameraMode) => {
@@ -470,7 +494,7 @@ export const TranslationScreen: React.FC = () => {
   );
 
   const mobileCameraActive =
-    isFocused && cameraMode === 'mobile' && hasPermission && Boolean(device);
+    isFocused && !paused && cameraMode === 'mobile' && hasPermission && Boolean(device);
 
   const hudStatusText =
     !isTranslating
@@ -481,47 +505,9 @@ export const TranslationScreen: React.FC = () => {
           ? 'Recognized'
           : 'Waiting for sign...';
 
-  return (
-    <LinearGradient colors={['#FFFFFF', '#FAFDFD', '#F2FAFD']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Header & Mode Switch */}
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.title}>Live Translator</Text>
-            <Text style={styles.subtitle}>
-              {cameraMode === 'mobile' ? '100% Offline On-Device AI' : 'PC Webcam Companion'}
-            </Text>
-          </View>
-
-          <View style={styles.modeSwitcher}>
-            <TouchableOpacity
-              style={[styles.modeTab, cameraMode === 'mobile' && styles.modeTabActive]}
-              onPress={() => handleSwitchMode('mobile')}
-            >
-              <Text
-                style={[
-                  styles.modeTabText,
-                  cameraMode === 'mobile' && styles.modeTabTextActive,
-                ]}
-              >
-                Phone AI
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modeTab, cameraMode === 'pc' && styles.modeTabActive]}
-              onPress={() => handleSwitchMode('pc')}
-            >
-              <Text
-                style={[styles.modeTabText, cameraMode === 'pc' && styles.modeTabTextActive]}
-              >
-                PC Cam
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
+  const capturePanel = (<>
         {/* Camera Stage */}
-        <View style={styles.cameraCard}>
+        <View style={[styles.cameraCard, live && {flex:0, height:204}]}>
           {cameraMode === 'mobile' ? (
             !hasPermission ? (
               <View style={styles.centeredFallback}>
@@ -637,11 +623,15 @@ export const TranslationScreen: React.FC = () => {
           </View>
 
           <ScrollView
-            style={styles.sentenceBox}
+            nestedScrollEnabled style={styles.sentenceBox}
             contentContainerStyle={styles.sentenceBoxContent}
             showsVerticalScrollIndicator={false}
           >
-            {sentenceText ? (
+            {live && sentenceWords.length ? (
+              <View style={styles.glossTray}>
+                {sentenceWords.map((word, index) => <Text key={index} style={styles.glossChip}>{word}</Text>)}
+              </View>
+            ) : sentenceText ? (
               <Text style={styles.sentenceText}>{sentenceText}</Text>
             ) : (
               <Text style={styles.sentencePlaceholder}>
@@ -656,6 +646,7 @@ export const TranslationScreen: React.FC = () => {
                 styles.toggleBtn,
                 isTranslating ? styles.toggleBtnStop : styles.toggleBtnStart,
               ]}
+              disabled={paused}
               onPress={handleToggleTranslation}
               activeOpacity={0.85}
             >
@@ -693,23 +684,173 @@ export const TranslationScreen: React.FC = () => {
 
             <TouchableOpacity
               style={[styles.secondaryActionBtn, sentenceWords.length === 0 && styles.disabledBtn]}
-              onPress={handleSpeak}
-              disabled={sentenceWords.length === 0}
+              onPress={handleSendAndSpeak}
+              disabled={sentenceWords.length === 0 || paused}
               activeOpacity={0.8}
             >
               <Ionicons name="volume-high-outline" size={18} color={COLORS.primaryContainer} />
               <Text style={[styles.secondaryActionLabel, { color: COLORS.primaryContainer }]}>
-                Speak
+                {live ? 'Send & Speak' : 'Speak'}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
+  </>);
+  return (
+    <LinearGradient colors={['#FFFFFF', '#F8FAFC']} style={styles.container}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        {/* Header & Mode Switch */}
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>{live ? 'Live Bridge' : 'Quick Sign'}</Text>
+            <Text style={styles.subtitle}>
+              {live ? 'Sign, speak or type' : cameraMode === 'mobile' ? 'Offline phone camera' : 'PC Webcam Companion'}
+            </Text>
+          </View>
+
+          <View style={styles.modeSwitcher}>
+            {['Live Bridge', 'Quick Sign'].map((label, index) => {
+              const selected = live === (index === 0);
+              return (
+                <TouchableOpacity
+                  key={label}
+                  style={[styles.modeTab, selected && styles.modeTabActive]}
+                  onPress={() => {
+                    if (selected) return;
+                    handleSwitchMode('mobile');
+                    setIsTranslating(false);
+                    setPhase('idle');
+                    gestureFramesRef.current = [];
+                    setLive(index === 0);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.modeTabText, selected && styles.modeTabTextActive]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+        {!live && <View style={[styles.modeSwitcher, {alignSelf:'flex-start', marginBottom:8}]}>
+            <TouchableOpacity
+              style={[styles.modeTab, cameraMode === 'mobile' && styles.modeTabActive]}
+              onPress={() => handleSwitchMode('mobile')}
+            >
+              <Text
+                style={[
+                  styles.modeTabText,
+                  cameraMode === 'mobile' && styles.modeTabTextActive,
+                ]}
+              >
+                Phone AI
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modeTab, cameraMode === 'pc' && styles.modeTabActive]}
+              onPress={() => handleSwitchMode('pc')}
+            >
+              <Text
+                style={[styles.modeTabText, cameraMode === 'pc' && styles.modeTabTextActive]}
+              >
+                PC Cam
+              </Text>
+            </TouchableOpacity>
+        </View>}
+        {live ? (
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView
+              ref={liveScroll}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 24 }}
+              showsVerticalScrollIndicator={false}
+              onContentSizeChange={() => {
+                if (lastScrolledMessage.current === bridge.messages.length) return;
+                lastScrolledMessage.current = bridge.messages.length;
+                liveScroll.current?.scrollToEnd({ animated: true });
+              }}
+            >
+              {capturePanel}
+              <BridgeConversationList
+                messages={bridge.messages}
+                onReplay={bridge.replay}
+                onPlay={bridge.openPartner}
+                onStarter={(text) => {
+                  bridge.setDraft(text);
+                  setTimeout(() => liveScroll.current?.scrollToEnd({ animated: true }), 80);
+                }}
+                busy={paused}
+              />
+              <Text style={styles.composerLabel}>Hearing reply</Text>
+              <TextInput
+                style={styles.composerInput}
+                value={bridge.draft}
+                onChangeText={bridge.setDraft}
+                accessibilityLabel="Hearing reply"
+                placeholder="Type a reply"
+                placeholderTextColor="#64748B"
+                maxLength={500}
+                returnKeyType="send"
+                onFocus={() =>
+                  setTimeout(() => liveScroll.current?.scrollToEnd({ animated: true }), 120)
+                }
+                onSubmitEditing={() => {
+                  void bridge.sendText();
+                }}
+              />
+              <View style={styles.composerActions}>
+                <BridgeButton
+                  label={bridge.busy ? 'Sending...' : 'Send reply'}
+                  onPress={bridge.sendText}
+                  selected
+                  disabled={bridge.busy || paused || !bridge.draft.trim()}
+                />
+                <BridgeButton
+                  label={
+                    bridge.mic === 'recording'
+                      ? 'Stop (' + bridge.seconds + '/10s)'
+                      : bridge.mic === 'starting'
+                        ? 'Opening mic...'
+                        : bridge.mic === 'processing'
+                          ? 'Translating...'
+                          : 'Record voice'
+                  }
+                  onPress={bridge.toggleMic}
+                  disabled={
+                    bridge.busy || bridge.mic === 'starting' || bridge.mic === 'processing'
+                  }
+                />
+              </View>
+              <Text accessibilityLiveRegion="polite" style={styles.voiceHint}>
+                {bridge.notice ||
+                  'Voice replies are sent to Gemini. Recording stops after 10 seconds.'}
+              </Text>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        ) : (
+          capturePanel
+        )}
+        {bridge.partner && <Modal visible animationType="fade" onRequestClose={bridge.closePartner}>
+          <SafeAreaView style={{flex:1, backgroundColor:'#FFFFFF'}}>
+            <SignSequencePlayer message={bridge.partner.message} initialFlip={bridge.partner.flipped} onClose={bridge.closePartner}/>
+          </SafeAreaView>
+        </Modal>}
       </SafeAreaView>
     </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
+  glossTray: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  glossChip: { color: '#075985', backgroundColor: '#E0F2FE', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  composerLabel:{fontSize:16,fontWeight:'700',color:'#0F172A',marginBottom:6},
+  composerInput:{backgroundColor:'#FFFFFF',borderColor:'#E2E8F0',borderWidth:1,borderRadius:12,padding:12,color:'#0F172A'},
+  composerActions:{flexDirection:'row',gap:8,marginTop:8},
+  voiceHint:{fontSize:12,color:'#475569',marginVertical:6},
   container: {
     flex: 1,
   },
