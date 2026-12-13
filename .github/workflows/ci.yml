@@ -1,0 +1,48 @@
+name: SignBridge v2 CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'docs/**', 'test/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  typecheck-and-unit-tests:
+    name: TypeScript & Live Bridge Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run Live Bridge & Grammar unit tests
+        run: node scripts/test-live-bridge.cjs
+
+  python-avatar-tests:
+    name: Python Avatar Motion Generator Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python test dependencies
+        run: python -m pip install --upgrade pip && pip install numpy pandas
+
+      - name: Run avatar elbow interpolation unit tests
+        run: python -m unittest scripts/test_avatar_motion.py
