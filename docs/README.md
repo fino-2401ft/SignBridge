@@ -1,19 +1,23 @@
-# SignBridge Documentation Index
+# SignBridge v2 — Documentation Index (SDD)
 
-Hệ thống tài liệu dự án được sắp xếp theo từng chủ đề:
+This directory follows **Spec-Driven Development (SDD)** alongside **Product AI End-to-End** documentation standards.
 
-## 1. Báo cáo & Thuyết trình (`docs/reports/`)
-- [PRESENTATION_SCRIPT.md](file:///d:/PROJECT/2SignBridgeApp/docs/reports/PRESENTATION_SCRIPT.md): Kịch bản thuyết trình demo đồ án.
-- **Báo cáo đồ án chuyên ngành**:
-  - [DACN1 Word (.docx)](file:///d:/PROJECT/2SignBridgeApp/docs/reports/DACN1_VoThanhLong23IT147_NguyenLeQuocAnh23IT005.docx)
-  - [DACN1 PDF (.pdf)](file:///d:/PROJECT/2SignBridgeApp/docs/reports/DACN1_VoThanhLong23IT147_NguyenLeQuocAnh23IT005.pdf)
+## 1. Governance & Executable Feature Specs
+- **[Project Constitution](../.specify/memory/constitution.md)** — Core Offline-First, Privacy-on-RAM, TypeScript Strictness, 2.5D Avatar CSP, Anti-AI-Slop UI, and CI invariants.
+- **[Spec 001: Offline On-Device ISLR Recognition](../specs/001-offline-islr-recognition/spec.md)** — `spec.md` · [plan.md](../specs/001-offline-islr-recognition/plan.md) · [data-model.md](../specs/001-offline-islr-recognition/data-model.md) · [tasks.md](../specs/001-offline-islr-recognition/tasks.md) · [quickstart.md](../specs/001-offline-islr-recognition/quickstart.md)
+- **[Spec 002: Live Two-Way Bridge & 2.5D Sign Avatar](../specs/002-live-two-way-bridge-avatar/spec.md)** — `spec.md` · [plan.md](../specs/002-live-two-way-bridge-avatar/plan.md) · [data-model.md](../specs/002-live-two-way-bridge-avatar/data-model.md) · [contracts/bridge-ai-audio.md](../specs/002-live-two-way-bridge-avatar/contracts/bridge-ai-audio.md) · [tasks.md](../specs/002-live-two-way-bridge-avatar/tasks.md)
+- **Teammate Open PR Backlog:** `specs/003-asl-pedagogy-gamification/` and `docs/product/` (`01-product-discovery.md`, `02-user-stories-acceptance.md`) are structured cleanly using `.specify/templates/` for collaborative teammate Pull Requests.
 
-## 2. Kiến trúc & Kỹ thuật (`docs/architecture/`)
-- [AI_MODEL_INTEGRATION.md](file:///d:/PROJECT/2SignBridgeApp/docs/architecture/AI_MODEL_INTEGRATION.md): Hướng dẫn tích hợp mô hình AI PyTorch (`.pth`) qua FastAPI WebSocket server vào ứng dụng di động.
-- [SERVICES_EXPLANATION.md](file:///d:/PROJECT/2SignBridgeApp/docs/architecture/SERVICES_EXPLANATION.md): Giải thích chi tiết các services nghiệp vụ (`auth`, `dictionary`, `firebase`, `streak`, `ai`, v.v.).
-- [STORE_TYPES_EXPLANATION.md](file:///d:/PROJECT/2SignBridgeApp/docs/architecture/STORE_TYPES_EXPLANATION.md): Giải thích kiến trúc state management (Zustand/types) của ứng dụng.
-- [walkthrough_textToVideo.md](file:///d:/PROJECT/2SignBridgeApp/docs/architecture/walkthrough_textToVideo.md): Quy trình dịch thuật văn bản thành chuỗi video cử chỉ ký hiệu.
-- [sentence_visualizer_log.md](file:///d:/PROJECT/2SignBridgeApp/docs/architecture/sentence_visualizer_log.md): Nhật ký thiết kế & tối ưu giao diện ghép câu và hiển thị video cử chỉ.
+## 2. Product AI End-to-End Documentation
+- **[Product Requirements Document (PRD)](PRD.md)** — Executive summary, personas, v2 scope, Privacy/Safety/Offline Resilience, and verified success criteria.
+- **[System Architecture](ARCHITECTURE.md)** — End-to-end Mermaid diagram, module ownership map, and engineering trade-offs.
+- **[Prompt Engineering & LLM Evaluation](PROMPTS.md)** — SDD workflow prompts, production system instructions, JSON guardrails, and offline fallbacks.
 
-## 3. Tổng kết Dự án
-- [PROJECT_SUMMARY.md](file:///d:/PROJECT/2SignBridgeApp/docs/PROJECT_SUMMARY.md): Báo cáo tóm tắt quy mô tính năng, công nghệ sử dụng và trạng thái hoàn thiện.
+## 3. Quantitative Benchmarks & Evidence (`reports/`)
+- **[SignBridge v2 Upgrade Report](reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md)** — Comprehensive technical comparison from DACN1 v1 to SignBridge v2.
+- **[Google ISLR Phase 0 Benchmark](reports/GOOGLE_ISLR_PHASE0.md)** — Candidate model comparison & 76-landmark Face ablation study.
+- **[Google ISLR Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md)** — Python ↔ TS parity (`2.98e-8`), 250-clip accuracy (`86.4%` / `85.6%`), and `0/100` false positives.
+- **[Golden Demo Script](reports/DEMO_SCRIPT_GOLDEN.md)** — End-to-end two-way live demo choreography.
+
+## 4. Archived Historical Plans & Logs (`archive/`)
+- Legacy v1 integration notes, completed migration/expansion plans, and early walkthrough logs are preserved for reference in [archive/](archive/).

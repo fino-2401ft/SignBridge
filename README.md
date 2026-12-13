@@ -1,116 +1,113 @@
-# SignBridge — AI-Powered ASL Learning App 
-*(Ứng dụng học Ngôn ngữ ký hiệu Mỹ ASL tương tác thông minh)*
+# SignBridge v2 — Offline-First AI ASL Learning & Two-Way Live Bridge
 
-<div align="center">
-  <img src="https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React Native" />
-  <img src="https://img.shields.io/badge/Expo-1B1F23?style=for-the-badge&logo=expo&logoColor=white" alt="Expo" />
-  <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase" />
-  <img src="https://img.shields.io/badge/Zustand-4A4A55?style=for-the-badge&logo=react&logoColor=white" alt="Zustand" />
-</div>
+[![SignBridge v2 CI](https://github.com/fino-2401ft/SignBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/fino-2401ft/SignBridge/actions/workflows/ci.yml)
+![React Native](https://img.shields.io/badge/React_Native-0.81.5-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Expo SDK 54](https://img.shields.io/badge/Expo_SDK-54-1B1F23?style=flat-square&logo=expo&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-007ACC?style=flat-square&logo=typescript&logoColor=white)
+![LiteRT](https://img.shields.io/badge/LiteRT_TFLite-250_ISLR_Classes-FF6F00?style=flat-square&logo=tensorflow&logoColor=white)
+![MediaPipe](https://img.shields.io/badge/MediaPipe-Hand_%26_Face-0097A7?style=flat-square)
+![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)
 
-<br/>
-
-**SignBridge** là ứng dụng di động đa nền tảng hỗ trợ học Ngôn ngữ ký hiệu Mỹ (ASL) và định hướng ký hiệu Ả Rập (WASL) tương tác, tích hợp công nghệ AI nhận diện thủ ngữ thông qua camera thiết bị thời gian thực. Ứng dụng được thiết kế tỉ mỉ theo ngôn ngữ giao diện kính mờ cao cấp (Light Theme Glassmorphism), mang lại trải nghiệm học tập lôi cuốn và mượt mà.
-
-> **GitHub Repository:** [longVo17/SignBridge_1_6](https://github.com/longVo17/SignBridge_1_6)
-> **Firebase Firestore Console:** [Project SignBridge Console](https://console.firebase.google.com/u/1/project/signbridge-c0b9c/firestore)
+**SignBridge v2** is an **Offline-First Edge AI mobile application** (React Native + Expo Dev Client + native Android Kotlin) that bridges communication between Deaf/hard-of-hearing ASL signers and hearing partners. It runs **250-class Isolated Sign Language Recognition** completely on-device in Airplane Mode (`20–26+ FPS` verified on Samsung Galaxy S23) alongside a **Live Two-Way Bridge**, a **3-tier Stylized 2.5D Offline Sign Avatar**, **Hands-Free AI Camera Practice**, **4-stage ASL Pedagogy**, **Interactive Roleplay**, **Creator Studio**, **XP Unit Unlocks**, and **3 Community Leaderboards**.
 
 ---
 
-##  Các Tính Năng Hiện Tại (Tính đến 04/06/2026)
+## Product AI End-to-End Traceability Matrix
 
-Hệ thống đã hoàn thiện toàn diện các mô-đun cốt lõi sẵn sàng cho môi trường sản xuất (Production-Ready):
+Built and documented using **Spec-Driven Development (SDD)** via [GitHub Spec Kit](https://github.com/github/spec-kit) (`.specify/` + `specs/`):
 
-1.  ** Xác thực người dùng (Authentication):**
-    *   Đăng ký và Đăng nhập bảo mật thông qua **Firebase Authentication**.
-    *   **Google Sign-In:** Hỗ trợ đăng nhập nhanh bằng tài khoản Google, tự động cấu hình và kiểm tra SDK, đi kèm cơ chế chẩn đoán lỗi chi tiết (DEVELOPER_ERROR 10, Network Error) bằng tiếng Việt cho quá trình chạy máy ảo/thiết bị thực.
-    *   Giao diện Glassmorphism mượt mà mới với nền màu sáng Slate nhã nhặn, sang trọng, loại bỏ các chi tiết màu xanh/viền cứng gây rối mắt.
-2.  ** Bài học Mở đầu & Lộ trình Học tập (Learning Path):**
-    *   **Introduction to ASL (Cấp độ 1):** Bài học mở đầu truyền cảm hứng, giới thiệu về ASL, ngữ pháp cơ bản và bảng chữ cái với 3 slides tương tác tuyệt đẹp. Hỗ trợ cuộn tự động và đã tối ưu hóa bố cục giao diện (không bị thu hẹp màn hình).
-    *   **Không có Quiz/Flashcards cho bài mở đầu:** Bỏ qua màn hình Quiz và kết quả 0% không cần thiết ở bài học Introduction, tự động chuyển đến màn hình ăn mừng nhận XP khi đọc xong slide.
-    *   **ASL Alphabet Part 1 & Part 2:** Phân tách bảng chữ cái A-Z khoa học giúp người dùng không bị quá tải.
-    *   Các bài học giao tiếp nâng cao: *Greetings & Meetings, Essential Communication, Colors, Numbers, v.v.*
-3.  ** Ôn tập Thẻ ghi nhớ thông minh (Flashcards Hub):**
-    *   Tích hợp cử chỉ vuốt thẻ **PanResponder 60fps** cực nhạy: Vuốt **Phải** để đánh dấu đã thuộc (*Mastered*), vuốt **Trái** để tiếp tục ôn luyện (*Still Learning*).
-    *   Hiển thị viền màu động theo thời gian thực khi kéo thẻ (Xanh lá/Đỏ) cùng hiệu ứng lật thẻ 3D xem video.
-    *   **Khôi phục tiến trình dang dở:** Tự động lưu tiến trình và cho phép học viên ôn tập tiếp tục các từ chưa thuộc để đạt mục tiêu 100%.
-4.  ** Trợ lý AI hỏi đáp ASL chuyên sâu (OpenRouter & Gemini 2.5):**
-    *   Tích hợp chatbot chuyên nghiệp giải đáp mọi thắc mắc về Ngôn ngữ ký hiệu Mỹ (ASL), ngữ pháp, văn hóa người Điếc.
-    *   Sử dụng API của **OpenRouter** thông qua mô hình **`google/gemini-2.5-flash`** cực nhanh và ổn định, giải quyết triệt để lỗi giới hạn cuộc gọi (`limit: 0`) của tài khoản Google Cloud miễn phí.
-    *   **Truy cập nhanh chóng:** Nút chat AI dạng bong bóng được tích hợp ngay tại **Header trang chủ** (kế bên nút thông báo) và trong trang **Profile** giúp người dùng trò chuyện bất kỳ lúc nào.
-5.  ** Phân tích Tiến trình & Bảng xếp hạng thực tế (Analytics & Leaderboard):**
-    *   Bảng xếp hạng toàn hệ thống chỉ hiển thị học viên thật từ cơ sở dữ liệu Firestore dựa trên XP tích lũy thực tế.
-    *   Biểu đồ phân tích điểm số Quiz dạng **Lollipop Chart** thuần Native tuyệt đẹp với tooltip điểm bay lơ lửng và chấm tròn phát sáng ở đỉnh cột.
-6.  ** Thông báo thông minh & Lập lịch Streak (Push Notifications & Streaks):**
-    *   Nút Chuông thông báo kính mờ tại Header trang chủ, kết nối trực tiếp vào trang **Notifications Screen**.
-    *   **Smart Streak Scheduler:** Tự động phân tích xem hôm nay người dùng đã học chưa để lên lịch nhắc nhở chuỗi ngày linh hoạt (Cảnh báo lúc 20:00 tối nay nếu chưa học, hoặc hẹn 20:00 tối mai nếu đã hoàn thành bài học).
-    *   Hỗ trợ **Deep Linking** thời gian thực (Nhấn vào thông báo đẩy ngoài màn hình khóa tự động mở app và chuyển trang thẳng vào danh sách thông báo).
-7.  ** Công cụ hỗ trợ quản trị viên (Admin Tools):**
-    *   **Obsolete Paths Purger:** Script seed dữ liệu tự động quét sạch các bài học lỗi thời trên Firestore trước khi nạp cấu trúc mới.
-    *   **User Progress Reset Utility:** Khôi phục tiến trình học tập của bất kỳ học viên nào về 0% qua terminal chỉ bằng UID mà không làm mất thông tin tài khoản hay gây lỗi xếp hạng.
-8.  ** Màn hình tĩnh chuyên nghiệp:**
-    *   Trang tĩnh Trợ giúp FAQ **Help & Support** với các hộp accordion thu gọn mượt mà.
-    *   Trang chính sách bảo mật **Privacy Policy** chuẩn mực.
+| Artifact Pillar | Repository Path | Purpose & Verification Scope |
+| :--- | :--- | :--- |
+| **SDD Constitution** | [.specify/memory/constitution.md](.specify/memory/constitution.md) | 6 architectural invariants (Offline Edge AI, Privacy-on-RAM, ML Parity, 2.5D CSP Canvas, Anti-AI-Slop English UI, CI Gates). |
+| **Product Requirements (PRD)** | [docs/PRD.md](docs/PRD.md) | Personas, v1→v2 gap closure, feature scope, **Privacy, Safety & Offline Resilience**. |
+| **System Architecture** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mermaid pipeline, layered module map, Face-ablation & Fast TTS design trade-offs. |
+| **Prompts & LLM Eval** | [docs/PROMPTS.md](docs/PROMPTS.md) | SDD prompt workflow, production Gemini prompts, JSON guardrails & offline fallbacks. |
+| **Spec 001: Offline ISLR ML** | [specs/001-offline-islr-recognition/spec.md](specs/001-offline-islr-recognition/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `quickstart.md`, `checklists/requirements.md`. |
+| **Spec 002: Live Bridge & Avatar** | [specs/002-live-two-way-bridge-avatar/spec.md](specs/002-live-two-way-bridge-avatar/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/bridge-ai-audio.md`, `tasks.md`. |
+| **Quantitative ML Benchmarks** | [docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md](docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) | 250-clip Top-1 (`86.4%` / `85.6%`), Python↔TS parity (`2.98e-8`), `0/100` False Positive report. |
+| **Comprehensive Upgrade Report** | [docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md) | Full engineering delta from baseline v1 to SignBridge v2. |
+| **Automated CI Workflow** | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Runs `npx tsc --noEmit`, `node scripts/test-live-bridge.cjs`, and `python -m unittest scripts/test_avatar_motion.py`. |
+| **License & Model Attribution** | [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | MIT License + upstream notices for `hoyso48` (MIT), MediaPipe (Apache 2.0), Google Kaggle ISLR. |
 
 ---
 
-##  Hướng Dẫn Cài Đặt & Khởi Chạy (Local Development)
+## System Architecture
 
-### 1. Chuẩn Bị Môi Trường
-*   Đã cài đặt [Node.js](https://nodejs.org/) (Khuyên dùng bản LTS v18 trở lên).
-*   Điện thoại Android/iOS đã cài ứng dụng **Expo Go** (Để chạy thử lập tức) hoặc máy ảo tương ứng.
-
-### 2. Cài Đặt Thư Viện
-Clone dự án về máy tính cá nhân của bạn:
-```bash
-git clone https://github.com/longVo17/SignBridge_1_6.git
-cd SignBridge_1_6
+```mermaid
+flowchart LR
+    Camera["VisionCamera\n640x480 @ 30 FPS"] --> Plugin["HolisticLandmarkPlugin.kt\nMediaPipe Hand + Alt Face\n76 Face XY + 42 Hand XYZ (NaN)"]
+    Plugin --> HUD["SkeletonOverlay (COVER)\n+ Low-Light / Hand Alerts"]
+    Plugin --> LiteRT["LiteRT On-Device TFLite\nhoyso48 250-Class ISLR\n(100% Offline RAM-only)"]
+    LiteRT --> Practice["Hands-Free AI Practice\nAuto-Detect Units / Free Sign"]
+    LiteRT --> Bridge["Live Two-Way Bridge\nOffline Grammar + Tone Bar"]
+    Bridge --> Speech["Fast MP3 TTS (~427ms)\n-> Gemini TTS Fallback"]
+    Partner["Partner Voice (.m4a) / Text"] --> Seq["Gemini ASL Gloss + NMM\n62 Local .mp4 + 2.5D Sign Avatar\n(WebView CSP: default-src 'none')"]
 ```
 
-Cài đặt các gói phụ thuộc cần thiết:
-```bash
+---
+
+## Live Screenshots (Samsung Galaxy S23)
+
+| Home & Featured Dictionary | Hands-Free AI Practice | Live Two-Way Bridge | 2.5D Sign Avatar (3-Tier) | Leaderboards & Profile |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/home.jpg" width="165" alt="Home Screen" /> | <img src="docs/assets/screenshots/practice.jpg" width="165" alt="Hands-Free Practice" /> | <img src="docs/assets/screenshots/live_translator.jpg" width="165" alt="Live Translator" /> | <img src="docs/assets/screenshots/sign_avatar.jpg" width="165" alt="Sign Avatar 2.5D" /> | <img src="docs/assets/screenshots/profile_leaderboard.jpg" width="165" alt="XP Leaderboards" /> |
+
+---
+
+## Quantitative AI & Test Results
+
+| Benchmark / Verification | Result | Notes |
+| :--- | :---: | :--- |
+| **250-Clip Kaggle ISLR Top-1 (Variable-T)** | **`86.4%`** (`216/250`) | Macro-F1 `0.824` (`hoyso48` 1st-place checkpoint, `0` FlexOps) |
+| **250-Clip Android Sparse (`76 Face XY + 42 Hand XYZ`, `T=30`)** | **`85.6%`** (`214/250`) | Macro-F1 `0.818`; `0.0` logit delta vs full 543-landmark `T=30` |
+| **False Positive Rejection (`HANDS OUT` + Stationary)** | **`0 / 100` (`0.0%`)** | Meets `<= 5.0%` target ([Acceptance Report](docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md)) |
+| **Python ↔ TypeScript (`islrContract.ts`) Parity** | **`2.98 × 10⁻⁸`** | `10/10` Top-1 agreement, `0` integer resampling delta |
+| **Offline Sign Avatar Catalog (`avatarMotionCatalog.ts`)** | **`250 + 39 + 23`** | `~1.24 MB` total JSON; `23` trimmed `36`-keyframe Studio Demo clips |
+| **Bundled Offline ASL Video & Thumbnail Library** | **`62 .mp4` + `62 .jpg`** | Prioritized before Cloudinary CDN URLs |
+| **Automated CI Suite** | **All Passing** | `tsc --noEmit` (`0`), `test-live-bridge.cjs` (`8/8`), `test_avatar_motion.py` (`2/2`) |
+
+---
+
+## Local Setup & Verification
+
+### 1. Prerequisites
+- **Node.js 22+**, **Python 3.11+**, **JDK 17** (`corretto-17` or equivalent for Android Gradle builds), and **Android SDK / ADB**.
+
+### 2. Install & Configure Environment
+```powershell
+git clone https://github.com/fino-2401ft/SignBridge.git
+cd SignBridge
 npm install
+Copy-Item .env.example .env
+# Add your Google AI Studio Gemini Free Tier key (EXPO_PUBLIC_GEMINI_API_KEY) to .env
 ```
 
-### 3. Đồng bộ Dữ liệu mẫu (Database Seeding)
-Trước khi chạy app lần đầu, bạn cần khởi tạo các Lộ trình học và từ vựng chuẩn lên Cloud Firestore bằng cách chạy script seeding sau:
-```bash
-node scripts/seed.cjs
+### 3. Run Verification Gate (Mirrors `.github/workflows/ci.yml`)
+```powershell
+npx tsc --noEmit
+node scripts/test-live-bridge.cjs
+python -m unittest scripts/test_avatar_motion.py
 ```
-*Script sẽ tự động dọn dẹp các tài liệu cũ và nạp 56 từ vựng cùng 9 Lộ trình học tiêu chuẩn lên database.*
 
-### 4. Khởi Chạy Ứng Dụng
-Kích hoạt máy chủ Expo Development:
-```bash
-npx expo start
-```
-*Dùng camera điện thoại quét mã QR hiển thị trên Terminal để mở ứng dụng ngay lập tức thông qua Expo Go.*
+### 4. Build & Launch Android Dev Client (Samsung S23 / Physical Device)
+> **Important:** Do **not** run destructive `npx expo prebuild --clean`, as custom native files (`HolisticLandmarkPlugin.kt` and `.task` MediaPipe models) live inside `android/`.
 
-### 5. Tiện ích Đặt lại tiến độ (Reset Progress Tool)
-Nếu muốn reset toàn bộ tiến độ học tập và ôn tập flashcard của một tài khoản học viên về 0% phục vụ kiểm thử, hãy mở terminal chạy lệnh:
-```bash
-node scripts/resetProgress.cjs <USER_UID>
+```powershell
+Set-Location android
+.\gradlew.bat assembleDebug
+Set-Location ..
+adb install -r android\app\build\outputs\apk\debug\app-debug.apk
+adb reverse tcp:8081 tcp:8081
+npx expo start --dev-client --lan --port 8081
 ```
 
 ---
 
-##  Hướng Phát Triển Tiếp Theo Trong Tương Lai (Roadmap)
+## Collaborative SDD Backlog (Teammate PRs)
 
-Dự án đã sẵn sàng cho các giai đoạn nâng cấp kỹ thuật tiếp theo để trở thành ứng dụng thương mại hoàn chỉnh:
+To preserve clean multi-contributor workflow via Pull Requests:
+- **PR Backlog Reserved:** `specs/003-asl-pedagogy-gamification/`, `docs/product/01-product-discovery.md`, `docs/product/02-user-stories-acceptance.md`, and curriculum/grammar CI unit tests (`scripts/test-curriculum-grammar.cjs`).
 
-1.  ** Nhận diện Cử chỉ cử động tay qua AI thời gian thực (Local TFLite Model):**
-    *   **Eject dự án sang Dev Client:** Thực hiện lệnh `npx expo prebuild --platform android` để can thiệp sâu vào mã nguồn Native.
-    *   **Tích hợp AI Engine:** Cài đặt các thư viện `react-native-vision-camera` (lấy luồng khung hình) và `react-native-fast-tflite` (chạy mô hình học máy trực tiếp trên phần cứng máy).
-    *   **So khớp Landmarks ngón tay:** Tải mô hình `hand_landmark.tflite` vào thư mục assets, sử dụng Frame Processor Worklet để bắt tọa độ xương ngón tay của người học và chấm điểm tự tin (Confidence Score) trực quan so với video mẫu.
-2.  ** Đa ngôn ngữ và Bản địa hóa nâng cao (i18n & Localization):**
-    *   Tích hợp gói `i18next` để hỗ trợ dịch thuật động.
-    *   Bổ sung 3 ngôn ngữ cốt lõi: Tiếng Anh (ASL), Tiếng Việt (ASL hỗ trợ học viên Việt), và Tiếng Ả Rập (WASL).
-3.  ** Tích hợp Đẩy thông báo đám mây (Cloud Push Notifications):**
-    *   Thiết lập Firebase Cloud Messaging (FCM) kết hợp Expo Notifications Services để gửi các chương trình tiếp thị và khuyến khích học tập động từ trang quản trị tập trung.
+## License & Attribution
 
----
-
-<div align="center">
-  <i>Được phát triển với niềm đam mê phá vỡ rào cản ngôn ngữ, kết nối cộng đồng. 🤟</i>
-</div>
+Licensed under the [MIT License](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for upstream attributions covering the `hoyso48` ISLR model (MIT), Google Kaggle ISLR dataset (CC BY 4.0), and Google MediaPipe Tasks (Apache 2.0).

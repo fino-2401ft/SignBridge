@@ -100,3 +100,11 @@
 - [x] **Practice & Curriculum UX**: Hands-Free Auto-Detect trong `PracticeScreen.tsx` (bỏ đếm ngược 3-2-1, công tắc `Pause/Start`), ánh xạ `hesheit → go`, tái thiết kế Bài học 1 (`LessonScreen.tsx`) với trình phát Video & 3D Avatar, Roleplay Scenario Briefing, Creator Studio bỏ giới hạn 15 từ + tìm kiếm đa từ khóa.
 - [x] **Profile, Gamification & Native Picker**: Chi `100 XP` mở khóa sớm Unit (`unlockedPaths` đồng bộ Learn & Practice), 3 BXH (`Total XP`, `Day Streak`, `Signs Mastered`) + Learner Achievements Modal, cài `expo-image-picker` (build & install `app-debug.apk` JDK 17 lên Samsung S23), Featured ASL Dictionary Card trên Home, `LearningPathScreen` cuộn toàn trang, sửa cắt khung Achievements.
 - [x] **Verification & GitHub**: `npx tsc --noEmit` exit `0`, `test-live-bridge.cjs` 8/8 pass, `test_avatar_motion.py` 2/2 pass, cập nhật `docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md`, commit & push lên `backup/main` kèm tag `live-bridge-phase-2`.
+
+## Phiên 2026-12-13 · Chuẩn hóa Spec-Driven Development (SDD) trên `feat/signbridge-v2`
+
+- [x] Khởi tạo `archive/v1-monorepo` tại `target/main` (`fd27db5`) và tạo nhánh tích hợp `feat/signbridge-v2` ghép không squash toàn bộ 29 commit v2 + 13 tag + 114+ commit v1 (`148+` commit). Gỡ bỏ các thư mục monorepo v1 cũ và 2 file nhị phân `DACN1` (46 MB) khỏi nhánh chính v2.
+- [x] **Commit 1 (`37a8299`)**: Thiết lập GitHub Spec Kit (`.specify/memory/constitution.md` v2.0.0, `.agents/skills/speckit-*`), cập nhật `AGENTS.md`/`GEMINI.md`, gom tài liệu/plan cũ vào `docs/archive/`.
+- [x] **Commit 2 (`4b9c8cb`)**: Bổ sung `.github/workflows/ci.yml`, `.env.example`, `THIRD_PARTY_NOTICES.md` (kết hợp `LICENSE` MIT).
+- [x] **Commit 3 (`1ff72ee`)**: Tạo đặc tả thực thi `specs/001-offline-islr-recognition/` và `specs/002-live-two-way-bridge-avatar/` khớp 100% mã nguồn thật; chừa trống `specs/003-asl-pedagogy-gamification/` và `docs/product/` cho PR của bạn cùng nhóm.
+- [x] **Commit 4**: Hoàn thiện `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/PROMPTS.md`, `docs/README.md`, 5 ảnh thật S23 trong `docs/assets/screenshots/`, và viết lại `README.md` mặt tiền chuẩn Product AI End-to-End.
