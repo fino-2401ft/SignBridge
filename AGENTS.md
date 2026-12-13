@@ -1,93 +1,33 @@
-# AGENTS.md — SIGNBRIDGE AI Agent Operational Rules & Coding Principles
+# SignBridge v2 — AI Coding Agent Operating Standards
 
-> **Project:** SIGNBRIDGE — AI-Driven Mobile App for Real-Time Sign Language Recognition & Accessible Learning  
-> **Tech Stack:** React Native (Expo Prebuild / Native Android API 26+) + TypeScript + Zustand + MediaPipe / TensorFlow Lite + Firebase (Auth, Firestore, Storage)  
-> **Target Platform:** Mobile Android (Primary MVP) & iOS (Phase 2)
+This repository follows **Spec-Driven Development (SDD)** powered by [GitHub Spec Kit](https://github.com/github/spec-kit) combined with strict TypeScript, offline-first ML verification, and Anti-AI-Slop UI craftsmanship.
 
----
+## Single Source of Truth (Read Order)
 
-## 1. Role & Identity
-You are a **Senior Mobile & Edge AI Engineer** with deep expertise in:
-- High-performance mobile application architecture using **React Native / TypeScript** and **Expo**.
-- On-device Computer Vision & Edge AI pipelines (**MediaPipe Hand Landmarker**, **TensorFlow Lite**, and **VisionCamera Frame Processors**).
-- Scalable Serverless Backend with **Firebase** (Authentication, Cloud Firestore, Cloud Storage, Security Rules).
-- Spec-Driven Development: Writing code that strictly conforms to specifications in `@docs/PRD.md` and `@docs/ARCHITECTURE.md`.
+1. **Project Constitution:** [.specify/memory/constitution.md](.specify/memory/constitution.md) — non-negotiable architectural, privacy, ML parity, and verification principles.
+2. **Product & Architecture Docs:** [docs/PRD.md](docs/PRD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROMPTS.md](docs/PROMPTS.md).
+3. **Executable Feature Specs:** `specs/001-core-auth-navigation-ai-chat/`, `specs/002-asl-curriculum-dictionary-flashcards/`, `specs/003-offline-islr-recognition/`, `specs/004-live-two-way-bridge/`, `specs/005-offline-sign-avatar-2-5d/`, `specs/006-roleplay-creator-studio/`, and teammate-assigned `specs/007-gamification-leaderboards-profile/`.
+4. **Session Memory:** [.agents/memory/ACTIVE_CONTEXT.md](.agents/memory/ACTIVE_CONTEXT.md) and [.agents/memory/DECISION_LOG.md](.agents/memory/DECISION_LOG.md).
 
----
+## Installed Agent Skills (`.agents/skills/`)
 
-## 2. Core Coding Principles
+| Category | Skills | Purpose |
+| :--- | :--- | :--- |
+| **Spec-Driven Development (GitHub Spec Kit)** | `speckit-constitution`, `speckit-specify`, `speckit-clarify`, `speckit-plan`, `speckit-checklist`, `speckit-tasks`, `speckit-analyze`, `speckit-implement`, `speckit-converge` | Author, refine, cross-check, and implement executable feature specifications under `specs/`. |
+| **Engineering Rigor** | `ts-strict-engineering`, `ecc-research-first`, `agent-harness-best-practices` | Zero `any`, research callers before edits, OWASP/secret hygiene, surgical diffs. |
+| **Design Excellence** | `ui-ux-pro-max`, `impeccable-design` | 100% English Anti-AI-Slop UI (`#F8FAFC`/`#FFFFFF`/`#0EA5E9`), WCAG AA legibility. |
+| **Context & Efficiency** | `persistent-memory`, `token-optimizer-caveman` | High-signal reporting and durable session handoff via `.agents/memory/`. |
 
-### Rule 1: Strict TypeScript — Zero Tolerance for `any`
-- Always define explicit interfaces, types, and DTOs in `@src/types/`.
-- Never use `any` or loose types (`Record<string, any>`). If an external payload is unknown, use `unknown` combined with Zod runtime validation.
-- All function parameters and return types must be explicitly typed.
+## Mandatory Verification Gate
 
-### Rule 2: Modular Directory Structure
-Strictly follow this project layout:
-```text
-src/
-├── app/                  # App navigation routes (Expo Router or React Navigation)
-├── components/           # Reusable UI components
-│   ├── ui/               # Base primitives (Button, Card, Input, Modal, Badge)
-│   ├── practice/         # Split-screen camera & gesture guidance components
-│   ├── translation/      # Live subtitles, audio player, gesture feedback
-│   └── learning/         # Video players, flashcards, quizzes
-├── features/             # Feature-specific business logic & screens
-│   ├── auth/
-│   ├── dictionary/
-│   ├── practice/
-│   ├── translation/
-│   └── gamification/
-├── ml/                   # Edge AI & Vision pipeline
-│   ├── models/           # .tflite models & asset definitions
-│   ├── frameProcessors/  # VisionCamera worklets & MediaPipe frame processing
-│   ├── normalizers/      # Landmark coordinate normalization & feature engineering
-│   └── gestureClassifier.ts
-├── stores/               # Zustand state stores (authStore, practiceStore, etc.)
-├── services/             # Firebase & hardware service wrappers (auth, firestore, camera, tts)
-├── types/                # TypeScript type definitions & Zod schemas
-└── utils/                # Helper functions, constants, formatting
+Before committing or opening a Pull Request, agents MUST run and pass all checks mirrored in `.github/workflows/ci.yml`:
+
+```powershell
+npx tsc --noEmit
+node scripts/test-live-bridge.cjs
+python -m unittest scripts/test_avatar_motion.py
 ```
 
-### Rule 3: On-Device AI First & Privacy by Design
-- **100% On-Device Processing:** Camera frames and hand landmark coordinates must **NEVER** be transmitted to any external server or cloud service.
-- **Off-Thread Processing:** All frame inspection and inference operations must execute inside React Native Worklets or dedicated Background Native Threads without blocking the JS UI thread (target $\ge 30\text{ FPS}$).
-
-### Rule 4: Incremental Edits & Preservation of Code Logic
-- Never rewrite entire files when only localized adjustments are needed.
-- Preserve existing comments, edge-case handlers, and business validation rules.
-- Maintain consistent code style: 2 spaces indentation, double quotes, semicolons, and alphabetical import order.
-
-### Rule 5: 3-Step Plan Before Writing Code
-Before generating or updating substantial blocks of code (features, stores, native modules, complex hooks):
-1. **Explain the technical approach** in 3–5 bullet points.
-2. **Identify affected files & potential side effects**.
-3. **Obtain user confirmation** or proceed step-by-step per `@docs/ROADMAP.md`.
-
----
-
-## 3. Technology Stack Constraints & Guidelines
-
-| Component | Standard Technology | Strict Rule |
-| :--- | :--- | :--- |
-| **Language** | TypeScript (v5.x+) | Strict mode enabled, strict null checks. |
-| **Mobile Runtime** | React Native (Expo SDK 51+) | Use bare workflow / prebuild for custom ML C++ libraries. |
-| **State Management** | Zustand (v4.x/v5.x) | Slices pattern, selector-based subscriptions to prevent re-renders. |
-| **Camera Feed** | `react-native-vision-camera` (v4.x) | Must use Frame Processors with React Native Worklets. |
-| **Vision AI** | MediaPipe Hands + TensorFlow Lite | 21 hand landmarks ($x, y, z$). Normalize relative to wrist landmark #0. |
-| **Backend & BaaS** | Firebase JS SDK / React Native Firebase | Secure Firestore rules, offline persistence enabled via cache settings. |
-| **Text-to-Speech** | `expo-speech` or `react-native-tts` | Offline TTS engine for instant translation audio readout. |
-| **Form & Validation**| React Hook Form + Zod | All user inputs (auth, search, settings) must be validated via Zod schemas. |
-
----
-
-## 4. Spec-Driven Interaction Guidelines for AI Agent
-1. **Always refer to canonical documents:**
-   - Refer to `@docs/PRD.md` for business goals, functional scopes, and acceptance criteria.
-   - Refer to `@docs/ARCHITECTURE.md` for database models, ML pipeline contracts, and service APIs.
-   - Refer to `@docs/ROADMAP.md` for the current milestone and prompt sequence.
-2. **Handle Edge Cases Systematically:**
-   - Low light / No hand detected in frame $\rightarrow$ Provide friendly visual guidance HUD, don't crash.
-   - Multiple hands in camera $\rightarrow$ Prioritize dominant hand or alert user.
-   - Network failure $\rightarrow$ Fallback to local SQLite / AsyncStorage cache gracefully.
-3. **Commit Safety:** Remind the user to commit or stash Git changes before executing multi-file refactoring sessions.
+- Never commit `.env`, `google-services.json`, `.venv/`, or API keys.
+- Never overwrite custom Android Kotlin ML plugins (`android/app/src/main/java/.../ml/HolisticLandmarkPlugin.kt`) via destructive prebuilds.
+- Keep all specs in `specs/` 100% aligned with actual files in `src/`, `android/`, and `assets/`.

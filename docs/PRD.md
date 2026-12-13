@@ -1,87 +1,66 @@
-# SIGNBRIDGE — Product Requirement Document (PRD)
+# Product Requirements Document (PRD) — SignBridge v2
 
-> **Document Status:** Canonical Baseline (`Accepted`)  
-> **Product Name:** SIGNBRIDGE — AI-Driven Mobile App for Sign Language Recognition  
-> **Primary Platform:** Mobile Android (API 26+, Android 8.0+) | Secondary: iOS (Phase 2)  
-> **Target Release:** MVP Q4 2026  
-> **Source Documents:** [3.2-prd.md](2-prd/3.2-prd.md) | [3.3-requirement-analysis.md](3-requirement-analysis/3.3-requirement-analysis.md) | [3.4-user-stories-acceptance.md](4-user-stories-acceptance/3.4-user-stories-acceptance.md) | [3.5-feature-specification.md](5-feature-specification/3.5-feature-specification.md)
-
----
-
-## 1. Product Summary & Strategic Intent
-
-### 1.1 Problem Statement
-Over 430 million people worldwide experience disabling hearing loss. The deaf and hard-of-hearing community faces severe daily communication friction with hearing individuals who do not know sign language. Traditional human interpreters are expensive ($60–$120/hr) and unavailable on demand. Existing digital tools either require specialized hardware, rely on intrusive cloud video uploads, or lack real-time conversational feedback.
-
-### 1.2 Core Value Proposition
-SIGNBRIDGE bridges this gap through a mobile-first, privacy-by-design application providing:
-1. **On-Device Real-Time ASL Translation:** Instant translation from ASL gestures to on-screen text and synthetic speech with $< 100\text{ ms}$ latency and $0\%$ video data transmission.
-2. **Interactive Practice Room:** Split-screen visual learning combining professional demonstration videos with real-time pose matching and similarity feedback.
-3. **Structured & Gamified Curricula:** Micro-learning units, flashcards with spaced repetition, XP points, and streak tracking.
+**Version:** 2.0  
+**Last Updated:** 2026-12-13  
+**Target Platform:** Android (`arm64-v8a` / Expo SDK 54 Dev Client; tested on Samsung Galaxy S23)  
+**Governing Constitution:** [.specify/memory/constitution.md](../.specify/memory/constitution.md)
 
 ---
 
-## 2. Target Personas & Key Use Cases
+## 1. Executive Summary
 
-| Persona | Role | Primary Goal | Critical Pain Point |
-| :--- | :--- | :--- | :--- |
-| **Alex (24)** | Deaf University Student | Communicate casually at coffee shops and service counters. | Cloud apps invade privacy; typing on notes is slow and awkward. |
-| **Sarah (31)** | Hearing Mother of Deaf Child | Learn ASL systematically at home and practice with instant feedback. | Doesn't know if hand gestures are formed correctly without a tutor. |
-| **Marcus (45)** | High School ASL Educator | Recommend reliable practice tools to students outside classroom hours. | Students forget finger spelling positions and lack continuous motivation. |
+**SignBridge v2** is an **Offline-First AI Sign Language Learning & Two-Way Communication Platform** built for Deaf/hard-of-hearing signers and hearing learners. It eliminates external Python server dependencies by moving 250-sign ASL recognition directly onto the Android device (`react-native-vision-camera` + MediaPipe Hand/Face Landmarker + LiteRT `hoyso48`), and unifies structured 4-stage ASL pedagogy, interactive roleplay, community custom decks, and a bidirectional **Live Two-Way Bridge** powered by an offline 3-tier **Stylized 2.5D Sign Avatar** and Gemini multimodal language/TTS services.
 
 ---
 
-## 3. Core Functional Requirements (FR Summary)
+## 2. Problem Statement & Target Personas
 
-### FR-01: Authentication & User Profile
-- Email/Password registration & login via Firebase Auth with Zod validation.
-- Profile customization: Dominant hand selection (Left/Right), TTS voice toggles, speech rate.
-- Persistent session state synced via Zustand `useAuthStore`.
+### Core Problems Solved (From SignBridge v1 → v2)
+1. **Unusable Capture Latency & PC Server Lock-In:** `expo-camera` polling (`~2–4 FPS`) over WebSockets introduced 8–15s delays and orientation bugs; **SignBridge v2** runs at `20–26+ FPS` natively on-device.
+2. **Vocabulary Mismatch (28 vs 250 Classes):** Legacy PyTorch BiLSTM covered only 28 custom signs; **SignBridge v2** uses the 1st-place Kaggle Google ISLR checkpoint (`250` classes) and aligns Units 1–5 100% to verified `ISLR_LABEL_SET_LOWER` signs.
+3. **One-Way Fragmented Translation:** Isolated gloss tokens lack English grammar and partner voice output; **Live Two-Way Bridge** pairs an offline ASL grammar engine + Gemini LLM + Fast MP3/Gemini TTS with **Voice/Text → ASL Video & 2.5D Avatar + 180° Flip**.
+4. **Pedagogical Depth & Motivation:** Replaced word-list-only quizzes with multimedia Lesson 1 (`Video + 2.5D Avatar`), 5 ASL Parameters, Roleplay Briefings, unlimited-size Creator Studio decks, XP-gated early Unit unlocking (`100 XP`), and 3 live Leaderboards.
 
-### FR-02: Searchable ASL Dictionary
-- Comprehensive gesture repository categorised by Alphabet, Numbers, Common Greetings, and Emergency Phrases.
-- High-definition demonstration video clips with slow-motion playback ($0.5\times, 0.75\times$).
-- Bookmark favorite signs for offline quick access.
-
-### FR-03: Split-Screen Practice Room
-- Split-viewport layout: Top half displays reference demo; bottom half activates front-facing camera.
-- Overlay hand skeleton landmarks in real-time ($30\text{ FPS}$).
-- Real-time gesture similarity scoring ($0–100\%$) based on Euclidean distance between normalized user landmarks and baseline gesture keypoints.
-- Haptic and visual celebratory feedback upon passing score ($\ge 85\%$).
-
-### FR-04: Real-Time Live Translation HUD
-- Full-screen or picture-in-picture camera view for conversations.
-- Continuous gesture classification into text characters/words with debounce filtering.
-- Audio synthesis readout (TTS) with a single tap for hearing interlocutors.
-
-### FR-05: Learning Paths & Spaced Repetition Flashcards
-- Hierarchical course structure: Learning Path $\rightarrow$ Units $\rightarrow$ Lessons.
-- Spaced repetition algorithm for vocabulary retention.
-- Progress auto-saving to local SQLite/AsyncStorage and delta sync to Firestore.
-
-### FR-06: Gamification (XP, Levels, Streaks)
-- Earn XP upon lesson completion ($\text{XP} = \text{Base} \times \text{Accuracy Multiplier}$).
-- Daily streak counters with freeze protection alerts.
-- Level progression badges displayed on user profile.
+### Target Personas
+- **Alex (Deaf / Hard-of-Hearing User):** Needs fast, hands-free on-device signing to speak natural English at cafes, clinics, or classrooms, plus readable ASL video/avatar replies in Partner View (`180°`).
+- **Maya (Hearing Beginner Learner):** Needs structured visual ASL foundations (Handshape, Location, Movement, Orientation, Facial NMM), real human sign videos, slow-motion `0.25x` 2.5D Sign Avatar inspection, and streaks/leaderboards to build daily habits.
 
 ---
 
-## 4. Non-Functional Requirements (NFR Summary)
+## 3. Product Scope & Functional Pillars
 
-| Category | Requirement | Target Metric / Acceptance Criteria |
+| Pillar | Key Capabilities | Implementation Anchor |
 | :--- | :--- | :--- |
-| **Inference Latency** | On-device model execution time | $< 35\text{ ms}$ per frame; end-to-end feedback $< 100\text{ ms}$. |
-| **Frame Rate** | Camera preview and landmark rendering | Stable $\ge 25–30\text{ FPS}$ on mid-tier Android devices (e.g. Snapdragon 680+). |
-| **Accuracy** | Static alphabet gesture recognition | $\ge 90\%$ Precision/Recall under standard lighting ($> 150\text{ lux}$). |
-| **Privacy** | Zero remote image transmission | $0\text{ bytes}$ of camera pixel data transmitted to servers. Verified via network inspector. |
-| **Offline Resilience**| Core learning & dictionary availability | Model and core dictionary playable offline without network connection. |
-| **Battery & Thermal** | Sustained camera usage | $< 12\%$ battery consumption per 30 minutes of continuous practice. |
+| **P1: Core Shell, Auth & AI Chat** | Firebase Email/Google Auth + Firestore profile sync, 5-tab mobile shell, Featured Dictionary & Roleplay Home cards, multi-provider AI Chat (`gemini-3.5-flash-lite`), preserved v1 BiLSTM baseline. | [specs/001](../specs/001-core-auth-navigation-ai-chat/spec.md), `src/navigation/AppNavigator.tsx`, `src/services/auth.service.ts`, `src/services/ai.service.ts` |
+| **P2: ASL Pedagogy & Media Dictionary** | Multimedia Lesson 1 (`Video + 2.5D Avatar`), 4-stage ASL Units (`vocab_1..vocab_5`, `alphabet_1..2`), Flashcard mastery, 5-tier media-sorted Dictionary (`62` `.mp4` + `.jpg`) + Sentence Visualizer. | [specs/002](../specs/002-asl-curriculum-dictionary-flashcards/spec.md), `src/screens/LessonScreen.tsx`, `src/screens/DictionaryScreen.tsx`, `src/data/aslCurriculum.ts` |
+| **P3: Offline Edge ISLR Recognition** | Google ISLR 1st-place (`hoyso48`) 250-class TFLite, Kotlin GPU/CPU MediaPipe (`76 Face XY + 42 Hand XYZ`), `COVER` hand skeleton overlay, hands-free auto-detect Practice (`Units` / `Roleplay` / `Free`). | [specs/003](../specs/003-offline-islr-recognition/spec.md), `src/ml/islrContract.ts`, `HolisticLandmarkPlugin.kt`, `src/screens/PracticeScreen.tsx` |
+| **P4: Live Two-Way Bridge** | Front/Back cam switcher, `Statement \| Question ? \| Negative` tone bar, offline ASL→English grammar (`aslToEnglishGrammar.ts`), Fast MP3 TTS (`~427 ms`) + Gemini TTS fallback, Voice/Text `Reply`, Progressive Karaoke Card, `Flip 180°`. | [specs/004](../specs/004-live-two-way-bridge/spec.md), `src/screens/TranslationScreen.tsx`, `src/services/bridgeAi.service.ts`, `src/services/bridgeAudio.service.ts` |
+| **P5: Offline 2.5D Sign Avatar Engine** | 3-tier motion catalog (`250 + 39 + 23` signs, `~1.24 MB`), `resting_elbow` easing, sandboxed WebView Canvas (`default-src 'none'`), Catmull-Rom splines, `0.25x–1.0x`, `Loop`, `Zoom 1.35x`, scrubber, `Skeleton` trail. | [specs/005](../specs/005-offline-sign-avatar-2-5d/spec.md), `src/data/avatarMotionCatalog.ts`, `src/components/avatar/avatarCanvasHtml.ts`, `SignAvatarPlayer.tsx` |
+| **P6: Interactive Roleplay & Creator Studio** | 3 multi-turn dialogues (`morning_cafe`, `visiting_home`, `color_preference`) with Scenario Briefing gate + AI Gloss Tutor, unlimited-size Creator Studio with multi-word search & Firestore `community_decks` sharing. | [specs/006](../specs/006-roleplay-creator-studio/spec.md), `src/screens/RoleplaySessionScreen.tsx`, `src/screens/CreatorStudioScreen.tsx`, `src/screens/DeckEditorScreen.tsx` |
+| **P7: Gamification & Profile *(Teammate PR)*** | `100 XP` Early Unit Unlock, real Firestore XP/Streaks/7-Day chart, 6 dynamic Achievements, 3 Leaderboards (`Total XP`, `Day Streak`, `Signs Mastered`) + Member Badges Modal, native Gallery/Camera avatar (`expo-image-picker`). | `src/screens/ProfileScreen.tsx`, `src/screens/LearningPathScreen.tsx`, `src/services/learning.service.ts` *(Formal Spec 007 reserved for teammate PR)* |
 
 ---
 
-## 5. Edge Cases & Exception Handling
+## 4. Privacy, Safety & Offline Resilience *(Responsible AI)*
 
-1. **Poor Lighting / Low Illumination:** App triggers a non-blocking HUD indicator: *"Lighting is too dim for accurate hand tracking"* when landmark confidence drops below $0.5$.
-2. **Partial Hand Occlusion / Hand Out of Frame:** System pauses prediction and displays a visual guide box guiding the user to reposition their hand within the active scanner zone.
-3. **Rapid Uncontrolled Hand Shaking:** Debounce buffer drops unstable landmark fluctuations, preventing bogus translation spam.
-4. **Offline Mode Transitions:** All earned XP, completed lessons, and practice sessions are queued in local persistent store and synced via idempotency keys when connection is restored.
+1. **Zero Cloud Transmission of Camera Imagery:**
+   - Raw RGB/YUV frames from VisionCamera stay strictly inside Android native RAM (`HolisticLandmarkPlugin.kt`). Frames are converted transiently to extract float landmark arrays and immediately garbage-collected. No facial images, video recordings, or biometric embeddings ever leave the phone during signing recognition.
+2. **Isolated Sandboxed Avatar Rendering:**
+   - The 2.5D Sign Avatar runs inside an offline WebView (`src/components/avatar/SignAvatarPlayer.tsx`) enforcing `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';">`, `allowFileAccess={false}`, and blocking all external URLs (`onShouldStartLoadWithRequest`).
+3. **Airplane Mode & Offline Continuity:**
+   - Core AI signing (`PracticeScreen`, `RoleplaySessionScreen`, `TranslationScreen` Sign → Text), `62` local `.mp4` videos, `62` `.jpg` thumbnails, `310`-key Sign Avatar catalog, and offline English gloss synthesis (`aslToEnglishGrammar.ts`) operate with zero internet access.
+4. **API Quota, Timeout & Secret Protection:**
+   - Every Gemini call enforces strict `AbortController` timeouts (`6s–30s`), handles `404`/`429`/`503` gracefully without throwing unhandled UI errors, and falls back deterministically (`offline_fallback` text + `40 ms` haptic cue when voice audio is unavailable).
+   - `.env` and `google-services.json` are excluded via `.gitignore`; `THIRD_PARTY_NOTICES.md` attributes upstream MIT/Apache-2.0 models cleanly.
+
+---
+
+## 5. Success Metrics (Verified on Samsung S23 & Benchmark Suite)
+
+| Metric | Target | Verified Result | Source |
+| :--- | :---: | :---: | :--- |
+| 250-Clip Top-1 Accuracy | `>= 80%` | **`86.4%`** (Variable-T) / **`85.6%`** (Android Sparse T=30) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| Anti-False-Positive Rate | `<= 5.0%` | **`0 / 100` (`0.0%`)** | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| Python ↔ TypeScript Softmax Parity | `< 1e-4` | **`2.98 × 10⁻⁸`** (`10/10` Top-1 match) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| Live Camera Preview Frame Rate | `>= 20 FPS` | **`20–26+ FPS`** (`640x480`) | Samsung S23 device run |
+| Automated CI Checks | All Pass | `tsc --noEmit` (`0`), Live Bridge (`8/8`), Avatar Py (`2/2`) | [ci.yml](../.github/workflows/ci.yml) |

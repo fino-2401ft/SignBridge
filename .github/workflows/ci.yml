@@ -1,87 +1,48 @@
-name: SignBridge CI
+name: SignBridge v2 CI
 
 on:
   push:
-    branches:
-      - main
-      - "feature/**"
-      - "chore/**"
-      - "test/**"
-      - "docs/**"
+    branches: [main, 'feat/**', 'docs/**', 'test/**']
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
-  frontend-checks:
-    name: Frontend Typecheck & Tests
+  typecheck-and-unit-tests:
+    name: TypeScript & Live Bridge Unit Tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
+          node-version: '22'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run TypeScript typecheck
-        run: npm run typecheck
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
 
-      - name: Run frontend unit tests
-        run: npm test
+      - name: Run Live Bridge & Grammar unit tests
+        run: node scripts/test-live-bridge.cjs
 
-  backend-checks:
-    name: Backend Functions Build
+  python-avatar-tests:
+    name: Python Avatar Motion Generator Tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend/functions
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: backend/functions/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Cloud Functions
-        run: npm run build
-
-  ai-service-checks:
-    name: AI Service Syntax & Unit Tests
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ai-service
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
+      - name: Setup Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
-      - name: Install lightweight NLP test dependency
-        run: pip install --no-cache-dir "nltk>=3.8.1"
+      - name: Install Python test dependencies
+        run: python -m pip install --upgrade pip && pip install numpy pandas
 
-      - name: Compile-check Python modules
-        run: python -m compileall -q src
-
-      - name: Run AI sentence builder unit tests
-        run: python -m unittest discover -s tests -v
+      - name: Run avatar elbow interpolation unit tests
+        run: python -m unittest scripts/test_avatar_motion.py
