@@ -28,6 +28,8 @@ This directory follows **Spec-Driven Development (SDD)** alongside **Product AI 
 - **[Google ISLR Phase 0 Benchmark](reports/GOOGLE_ISLR_PHASE0.md)** — Candidate model comparison & 76-landmark Face ablation study.
 - **[Google ISLR Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md)** — Python ↔ TS parity (`2.98e-8`), 250-clip accuracy (`86.4%` / `85.6%`), and `0/100` false positives.
 - **[Golden Demo Script](reports/DEMO_SCRIPT_GOLDEN.md)** — End-to-end two-way live demo choreography.
+- **[LLM & Offline Grammar Evaluation](reports/LLM_EVAL_BENCHMARK.md)** — Offline gloss → English, offline English → ASL, and Gemini response-contract cases with findings and pending live cases.
+- **[Testing & QA Protocol](TESTING_AND_QA.md)** — Automated verification gate and Samsung S23 physical-device checklist.
 
 ## 4. Archived Historical Plans & Logs (`archive/`)
 - Early integration notes, completed migration/expansion plans, and walkthrough logs are preserved for reference in [archive/](archive/).
