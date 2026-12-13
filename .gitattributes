@@ -1,0 +1,5 @@
+# ML artifacts are checksum-pinned in src/ml/islrContract.ts.
+# Keep the model byte-exact and the label map LF-only on every OS so the SHA-256 matches.
+*.tflite binary
+*.task binary
+assets/models/*.json text eol=lf
