@@ -109,8 +109,14 @@ npx expo start --dev-client --lan --port 8081
 
 ## Collaborative SDD Backlog (Teammate PRs)
 
-To preserve clean multi-contributor workflow via Pull Requests:
-- **PR Backlog Reserved:** `specs/007-gamification-leaderboards-profile/` (XP Early Unlock, 3 Leaderboards, Achievements & Native `expo-image-picker` Avatar), `docs/product/01-product-discovery.md`, `docs/product/02-user-stories-acceptance.md`, and curriculum/grammar CI unit tests (`scripts/test-curriculum-grammar.cjs`).
+To preserve clean multi-contributor workflow via Pull Requests, five independent workstreams remain open for contributor PRs:
+
+1. **Product Discovery & Accessibility Docs (`docs/product/`):** `01-product-discovery.md`, `02-user-stories-acceptance.md`, and `03-accessibility-wcag-audit.md`.
+2. **Spec 007 — Gamification, XP Unlock, Leaderboards & Native Profile Media (`specs/007-gamification-leaderboards-profile/`):** Full GitHub Spec Kit package (`spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `checklists/requirements.md`) covering `100 XP` Early Unit Unlock, 3 Leaderboards, 6 dynamic Achievements, and `expo-image-picker` avatar uploads.
+3. **Expanded Automated Unit Tests & CI (`scripts/` + `.github/workflows/ci.yml`):** Add `scripts/test-curriculum-grammar.cjs`, `scripts/test-roleplay-decks.cjs`, and `scripts/verify_markdown_links.py` to CI.
+4. **LLM Eval & Device QA Protocol (`docs/reports/LLM_EVAL_BENCHMARK.md`, `docs/TESTING_AND_QA.md`):** Structured prompt evaluation suite across Gemini/offline fallbacks and physical Android QA checklist.
+5. **TalkBack / WCAG AA Accessibility Props (`src/screens/`):** Add `accessibilityLabel`, `accessibilityHint`, and `accessibilityRole` to interactive controls across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx`.
+
 - **Preserved v1 ML Baseline:** Legacy WLASL 24-class PyTorch BiLSTM files (`ai_model/`, `data/`, `models/best_bilstm.pth`) remain at root for architectural comparison alongside [SignBridge v2 Upgrade Report](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md).
 
 ## License & Attribution

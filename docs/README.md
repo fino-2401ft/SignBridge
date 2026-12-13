@@ -10,7 +10,12 @@ This directory follows **Spec-Driven Development (SDD)** alongside **Product AI 
 - **[Spec 004: Live Two-Way Bridge & Audio Pipeline](../specs/004-live-two-way-bridge/spec.md)** — `spec.md` · [plan.md](../specs/004-live-two-way-bridge/plan.md) · [data-model.md](../specs/004-live-two-way-bridge/data-model.md) · [contracts/bridge-ai-audio.md](../specs/004-live-two-way-bridge/contracts/bridge-ai-audio.md) · [tasks.md](../specs/004-live-two-way-bridge/tasks.md)
 - **[Spec 005: Offline 3-Tier 2.5D Sign Avatar](../specs/005-offline-sign-avatar-2-5d/spec.md)** — `spec.md` · [plan.md](../specs/005-offline-sign-avatar-2-5d/plan.md) · [data-model.md](../specs/005-offline-sign-avatar-2-5d/data-model.md) · [contracts/avatar-canvas-protocol.md](../specs/005-offline-sign-avatar-2-5d/contracts/avatar-canvas-protocol.md) · [tasks.md](../specs/005-offline-sign-avatar-2-5d/tasks.md)
 - **[Spec 006: Interactive Roleplay & Creator Studio](../specs/006-roleplay-creator-studio/spec.md)** — `spec.md` · [plan.md](../specs/006-roleplay-creator-studio/plan.md) · [data-model.md](../specs/006-roleplay-creator-studio/data-model.md) · [contracts/firestore-decks-tutor.md](../specs/006-roleplay-creator-studio/contracts/firestore-decks-tutor.md) · [tasks.md](../specs/006-roleplay-creator-studio/tasks.md)
-- **Teammate Open PR Backlog:** `specs/007-gamification-leaderboards-profile/` and `docs/product/` (`01-product-discovery.md`, `02-user-stories-acceptance.md`) are structured cleanly using `.specify/templates/` for collaborative teammate Pull Requests.
+- **Teammate Open PR Backlog:**
+  1. `docs/product/` (`01-product-discovery.md`, `02-user-stories-acceptance.md`, `03-accessibility-wcag-audit.md`)
+  2. `specs/007-gamification-leaderboards-profile/` (`spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `checklists/requirements.md`)
+  3. Expanded CI tests (`scripts/test-curriculum-grammar.cjs`, `scripts/test-roleplay-decks.cjs`, `scripts/verify_markdown_links.py`)
+  4. `docs/reports/LLM_EVAL_BENCHMARK.md` & `docs/TESTING_AND_QA.md`
+  5. TalkBack / WCAG AA accessibility labels across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx`
 
 ## 2. Product AI End-to-End Documentation
 - **[Product Requirements Document (PRD)](PRD.md)** — Executive summary, personas, v2 scope, Privacy/Safety/Offline Resilience, and verified success criteria.
