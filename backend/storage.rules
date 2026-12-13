@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// SignBridge v2 does not use Cloud Storage: sign videos and thumbnails ship in assets/,
+// and profile pictures are stored as presets or local URIs. Keep the bucket closed.
+// Deploy from backend/: firebase deploy --only storage
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
