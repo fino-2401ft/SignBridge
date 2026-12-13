@@ -1,3 +1,5 @@
+import { RequestTimeoutError, fetchWithTimeout } from '../utils/fetchWithTimeout';
+
 const AI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
 export interface ChatMessage {
@@ -49,7 +51,7 @@ Your behavior guidelines:
         { role: 'user', content: prompt }
       ];
 
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const response = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -98,7 +100,7 @@ Your behavior guidelines:
     ];
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(endpoint, {
+    const response = await fetchWithTimeout(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -137,6 +139,9 @@ Your behavior guidelines:
     return candidateText;
   } catch (error: any) {
     console.warn('[AI Service] Error calling AI provider:', error);
+    if (error instanceof RequestTimeoutError) {
+      return "⚠️ [AI Timeout]\nThe AI Assistant did not answer in time. Please check your connection and try again.";
+    }
     const msg = error.message || '';
     const lowerMsg = msg.toLowerCase();
     if (lowerMsg.includes('expired')) {

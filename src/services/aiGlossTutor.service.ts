@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
+
 export interface GlossTutorToken {
   gloss: string;
   signId: string;
@@ -17,6 +19,7 @@ export type GlossTutorResponse =
   | { ok: false; error: string; isOffline: boolean };
 
 const AI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
+// Each model in the cascade gets its own fetchWithTimeout deadline (18 s).
 const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'] as const;
 
 function stripMarkdownFences(raw: string): string {
@@ -131,7 +134,7 @@ export async function translateToAslGloss(
 
   try {
     if (apiKey.startsWith('sk-or-')) {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const response = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -168,7 +171,7 @@ export async function translateToAslGloss(
     let lastStatusError = 'Gemini request failed';
     for (const modelName of GEMINI_MODELS) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(endpoint, {
+      const response = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
