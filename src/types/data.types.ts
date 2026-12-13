@@ -87,6 +87,7 @@ export interface UserProgress {
   uid: string;
   completedLessons: string[];           // lesson IDs
   completedPaths: string[];             // path IDs
+  unlockedPaths?: string[];             // path IDs unlocked early via XP
   totalXP: number;
   streakDays: number;
   lastPracticeDate: string;

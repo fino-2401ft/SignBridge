@@ -57,6 +57,7 @@ export const learningService = {
           quizScores: data.quizScores || {},
           practicedSigns: data.practicedSigns || [],
           completedRoleplays: data.completedRoleplays || [],
+          unlockedPaths: data.unlockedPaths || [],
           dailyActivity: data.dailyActivity || {},
           practiceAccuracyHistory: data.practiceAccuracyHistory || [],
         };
@@ -75,6 +76,7 @@ export const learningService = {
         uid,
         completedLessons: [],
         completedPaths: [],
+        unlockedPaths: [],
         totalXP: 0,
         streakDays: 0,
         lastPracticeDate: new Date().toISOString(),
@@ -197,6 +199,25 @@ export const learningService = {
       await syncUserLeaderboardXP(uid, xpReward, localDateKey);
     } catch (error) {
       console.error(`Error recording roleplay completion ${scenarioId}:`, error);
+      throw error;
+    }
+  },
+
+  unlockPathWithXP: async (
+    uid: string,
+    pathId: string,
+    xpCost: number,
+    localDateKey = getLocalDateKey(),
+  ): Promise<void> => {
+    try {
+      const progressRef = doc(db, 'userProgress', uid);
+      await updateDoc(progressRef, {
+        unlockedPaths: arrayUnion(pathId),
+        totalXP: increment(-xpCost),
+      });
+      await syncUserLeaderboardXP(uid, -xpCost, localDateKey);
+    } catch (error) {
+      console.error(`Error unlocking path ${pathId} with XP:`, error);
       throw error;
     }
   },

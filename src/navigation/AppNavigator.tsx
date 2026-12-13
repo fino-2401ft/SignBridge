@@ -159,10 +159,14 @@ export default function AppNavigator() {
     const unsubscribe = subscribeToAuthState(async (firebaseUser) => {
       if (firebaseUser) {
         let role: 'STUDENT' | 'ADMIN' = 'STUDENT';
+        let profilePhoto: string | null = firebaseUser.photoURL;
+        let profileName: string | null = firebaseUser.displayName;
         try {
           const profile = await getUserProfile(firebaseUser.uid);
-          if (profile && profile.role) {
-            role = profile.role;
+          if (profile) {
+            if (profile.role) role = profile.role;
+            if (profile.photoURL) profilePhoto = profile.photoURL;
+            if (profile.displayName) profileName = profile.displayName;
           }
         } catch (err) {
           console.warn("Failed to fetch user profile in AppNavigator:", err);
@@ -171,8 +175,8 @@ export default function AppNavigator() {
         const authUser: AuthUser = {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
-          displayName: firebaseUser.displayName,
-          photoURL: firebaseUser.photoURL,
+          displayName: profileName,
+          photoURL: profilePhoto,
           role: role,
         };
         setUser(authUser);

@@ -57,9 +57,7 @@ export default function VideoPlayerCard({
   const isPlaying = isLoaded && (status as any)?.isPlaying;
   const isBuffering = isLoaded && (status as any)?.isBuffering && !isPlaying;
 
-  const videoSource = sourceUrl
-    ? { uri: sourceUrl }
-    : source ?? null;
+  const videoSource = source ?? (sourceUrl ? { uri: sourceUrl } : null);
 
   const hasVideo = videoSource !== null;
 
@@ -150,10 +148,10 @@ export default function VideoPlayerCard({
                   style={styles.guideContent}
                 >
                   <Ionicons name="hand-left-outline" size={32} color={COLORS.primary} style={{ marginBottom: 10 }} />
-                  <Text style={styles.guideTitle}>📖 Gesture Guide</Text>
+                  <Text style={styles.guideTitle}>Gesture Guide</Text>
                   <Text style={styles.guideBody}>{guideText}</Text>
                   <TouchableOpacity style={styles.guideClose} onPress={toggleGuide}>
-                    <Text style={styles.guideCloseText}>Got it ✓</Text>
+                    <Text style={styles.guideCloseText}>Got it</Text>
                   </TouchableOpacity>
                 </LinearGradient>
               </Animated.View>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   KeyboardAvoidingView,
@@ -20,95 +20,62 @@ import {
   useCameraDevice,
   useCameraFormat,
   useCameraPermission,
-  useFrameProcessor,
 } from 'react-native-vision-camera';
-import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
 
 import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/theme';
-import { FLOATS_PER_FRAME } from '../ml/islrContract';
 import { useOnDeviceIslr } from '../ml/useOnDeviceIslr';
 import { LiveCameraHud, type LiveCameraHudHandle } from '../components/camera/LiveCameraHud';
-
+import { useFreeSignDetector } from '../hooks/useFreeSignDetector';
 import { useLiveBridge } from '../hooks/useLiveBridge';
 import { BridgeConversationList } from '../components/bridge/BridgeConversationList';
-import { BridgeButton, SignSequencePlayer } from '../components/bridge/SignSequencePlayer';
-import { speakTextWithGeminiTts } from '../services/bridgeAudio.service';
+import { SignSequencePlayer } from '../components/bridge/SignSequencePlayer';
+import { glossToOfflineEnglish, type SignTone } from '../utils/aslToEnglishGrammar';
 
-type CameraMode = 'mobile' | 'pc';
-type GesturePhase = 'idle' | 'waiting' | 'signing' | 'cooldown';
+const TONE_OPTIONS: readonly { value: SignTone; label: string }[] = [
+  { value: 'statement', label: 'Statement' },
+  { value: 'question', label: 'Question ?' },
+  { value: 'negative', label: 'Negative' },
+];
 
-interface WristSample {
-  leftX: number | null;
-  leftY: number | null;
-  rightX: number | null;
-  rightY: number | null;
-  tsMs: number;
-}
-
-interface LastRecognition {
-  label: string;
-  confidence: number;
-  latencyMs: number;
-}
-
-// Wrist velocity & segmentation tuning (normalized screen coords per second)
-const START_VELOCITY_THRESHOLD = 0.22;
-const STOP_VELOCITY_THRESHOLD = 0.14;
-const STOP_PAUSE_MS = 450;
-const COOLDOWN_MS = 750;
-const MIN_SIGN_FRAMES = 8;
-const MAX_SIGN_FRAMES = 45;
-const DUPLICATE_WORD_WINDOW_MS = 1500;
-
-function computeWristVelocity(
-  prev: WristSample | null,
-  leftPts: readonly number[],
-  rightPts: readonly number[],
-  nowMs: number,
-): { velocity: number; current: WristSample } {
-  const leftX = leftPts.length >= 2 && Number.isFinite(leftPts[0]) ? leftPts[0] : null;
-  const leftY = leftPts.length >= 2 && Number.isFinite(leftPts[1]) ? leftPts[1] : null;
-  const rightX = rightPts.length >= 2 && Number.isFinite(rightPts[0]) ? rightPts[0] : null;
-  const rightY = rightPts.length >= 2 && Number.isFinite(rightPts[1]) ? rightPts[1] : null;
-
-  const current: WristSample = { leftX, leftY, rightX, rightY, tsMs: nowMs };
-  if (!prev) {
-    return { velocity: 0, current };
-  }
-
-  const dtSec = Math.max(0.016, (nowMs - prev.tsMs) / 1000);
-  let maxDist = 0;
-
-  if (leftX !== null && leftY !== null && prev.leftX !== null && prev.leftY !== null) {
-    maxDist = Math.max(maxDist, Math.hypot(leftX - prev.leftX, leftY - prev.leftY));
-  }
-  if (rightX !== null && rightY !== null && prev.rightX !== null && prev.rightY !== null) {
-    maxDist = Math.max(maxDist, Math.hypot(rightX - prev.rightX, rightY - prev.rightY));
-  }
-
-  return { velocity: maxDist / dtSec, current };
-}
-
-function formatSignWord(rawLabel: string): string {
-  const clean = rawLabel.trim();
-  if (!clean) return '';
-  if (clean.toLowerCase() === 'tv') return 'TV';
-  return clean.charAt(0).toUpperCase() + clean.slice(1);
-}
+const REPLY_STARTERS = [
+  'Wait please, hot drink or food?',
+  'Here, give water please',
+  'Hungry? Food or sleep home?',
+  'Tomorrow night, bye!',
+] as const;
 
 export const TranslationScreen: React.FC = () => {
-
   const isFocused = useIsFocused();
-  const [live, setLive] = useState(true);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => setForeground(state !== 'background'));
+    const subscription = AppState.addEventListener('change', (state) =>
+      setForeground(state !== 'background'),
+    );
     return () => subscription.remove();
   }, []);
-  const bridge = useLiveBridge(isFocused && foreground, live);
-  const paused = !foreground || bridge.mic !== 'idle' || !!bridge.partner;
-  const liveScroll = useRef<ScrollView>(null);
-  const lastScrolledMessage = useRef(0);
+
+  const [replyModalOpen, setReplyModalOpen] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [clearedBannerId, setClearedBannerId] = useState<string | null>(null);
+  const [tone, setTone] = useState<SignTone>('statement');
+  const [livePreview, setLivePreview] = useState<{
+    key: string;
+    text: string;
+    provider: 'gemini' | 'openrouter' | 'offline_fallback';
+    refining: boolean;
+  } | null>(null);
+
+  const bridge = useLiveBridge(isFocused, true, () =>
+    setReplyModalOpen(false),
+  );
+
+  const paused =
+    !foreground ||
+    replyModalOpen ||
+    historyModalOpen ||
+    bridge.mic !== 'idle' ||
+    Boolean(bridge.partner);
+
   const { hasPermission, requestPermission } = useCameraPermission();
   const [facing, setFacing] = useState<'front' | 'back'>('front');
   const device = useCameraDevice(facing);
@@ -116,741 +83,593 @@ export const TranslationScreen: React.FC = () => {
     { videoResolution: { width: 640, height: 480 } },
     { fps: 30 },
   ]);
+  const [cameraErrorText, setCameraErrorText] = useState<string | null>(null);
 
   const { modelState, modelError, pluginReady, extractLandmarks, evaluateSequence } =
     useOnDeviceIslr();
-
-  const [cameraMode, setCameraMode] = useState<CameraMode>('mobile');
-  const [isTranslating, setIsTranslating] = useState(false);
-  const [gesturePhase, setGesturePhase] = useState<GesturePhase>('idle');
-  const [sentenceWords, setSentenceWords] = useState<string[]>([]);
-  const [statusMessage, setStatusMessage] = useState('Tap Start to translate offline');
-  const [lastMatch, setLastMatch] = useState<LastRecognition | null>(null);
-  const [cameraErrorText, setCameraErrorText] = useState<string | null>(null);
-
-  // Secondary PC Webcam WebSocket fallback state
-  const [pcHost, setPcHost] = useState('192.168.1.5:8000');
-  const wsRef = useRef<WebSocket | null>(null);
-
-  // Gesture detector & HUD refs (avoid per-frame full-screen React re-renders)
   const liveHudRef = useRef<LiveCameraHudHandle | null>(null);
-  const captureCoordsSV = useSharedValue(false);
-  const isTranslatingRef = useRef(false);
-  const cameraModeRef = useRef<CameraMode>('mobile');
-  const gesturePhaseRef = useRef<GesturePhase>('idle');
-  const prevWristRef = useRef<WristSample | null>(null);
-  const gestureFramesRef = useRef<Float32Array[]>([]);
-  const pauseStartMsRef = useRef<number | null>(null);
-  const cooldownUntilMsRef = useRef<number>(0);
-  const lastCommittedRef = useRef<{ word: string; tsMs: number } | null>(null);
-  const fpsCounterRef = useRef<{ frames: number; windowStart: number; fps: number }>({
-    frames: 0,
-    windowStart: Date.now(),
-    fps: 0,
+
+  const detector = useFreeSignDetector({
+    active: isFocused && foreground,
+    paused,
+    modelState,
+    pluginReady,
+    extractLandmarks,
+    evaluateSequence,
+    liveHudRef,
   });
 
-  useEffect(() => {
-    isTranslatingRef.current = isTranslating && !paused;
-  }, [isTranslating, paused]);
+  const activeSignedBanner =
+    bridge.latestSignedMessage && bridge.latestSignedMessage.id !== clearedBannerId
+      ? bridge.latestSignedMessage
+      : null;
+
+  const sentenceKey = `${tone}|${detector.sentenceWords.join(' ')}`;
 
   useEffect(() => {
-    cameraModeRef.current = cameraMode;
-  }, [cameraMode]);
-
-  const setPhase = useCallback((next: GesturePhase) => {
-    gesturePhaseRef.current = next;
-    setGesturePhase(next);
-  }, []);
-
-  // Sync shared value telling worklet whether to copy 1629 floats
-  useEffect(() => {
-    captureCoordsSV.value =
-      isFocused && !paused &&
-      cameraMode === 'mobile' &&
-      isTranslating &&
-      gesturePhase !== 'cooldown' &&
-      modelState === 'loaded';
-  }, [isFocused, paused, cameraMode, isTranslating, gesturePhase, modelState, captureCoordsSV]);
-
-  // Reset translation stream cleanly when leaving screen or switching mode
-  useEffect(() => {
-    if (!isFocused || paused) {
-      if (!isFocused || !foreground) setIsTranslating(false);
-      setPhase(isFocused && paused && foreground ? 'waiting' : 'idle');
-      if (isFocused && paused && foreground && isTranslating) {
-        setStatusMessage('Camera paused for audio/video');
-      }
-      gestureFramesRef.current = [];
-      pauseStartMsRef.current = null;
-      prevWristRef.current = null;
-      liveHudRef.current?.reset();
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
-      }
-    } else if (isTranslating && cameraMode === 'mobile') {
-      setStatusMessage('Waiting for sign...');
-    }
-  }, [isFocused, foreground, paused, isTranslating, cameraMode, setPhase]);
-
-  // Optional PC Webcam WebSocket stream (only active when cameraMode === 'pc' && isTranslating)
-  useEffect(() => {
-    if (cameraMode !== 'pc' || !isTranslating || !isFocused) {
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
-      }
+    if (!detector.sentenceWords.length) {
+      setLivePreview(null);
       return;
     }
+    const wordsSnapshot = [...detector.sentenceWords];
+    const currentKey = `${tone}|${wordsSnapshot.join(' ')}`;
+    const offlineText = glossToOfflineEnglish(wordsSnapshot, tone);
+    const readyToRefine = detector.gesturePhase !== 'signing';
 
-    const wsUrl = `ws://${pcHost.trim()}/ws/translate`;
-    setStatusMessage(`Connecting to PC server (${pcHost.trim()})...`);
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+    setLivePreview({
+      key: currentKey,
+      text: offlineText,
+      provider: 'offline_fallback',
+      refining: readyToRefine,
+    });
 
-    ws.onopen = () => {
-      setStatusMessage('Connected to PC webcam stream');
-      ws.send(JSON.stringify({ action: 'start_pc_camera' }));
-    };
+    if (!readyToRefine) return;
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(String(event.data)) as {
-          word?: string;
-          confidence?: number;
-        };
-        if (data.word) {
-          const formatted = formatSignWord(data.word);
-          setSentenceWords((prev) => [...prev, formatted]);
-          setLastMatch({
-            label: formatted,
-            confidence: typeof data.confidence === 'number' ? data.confidence : 0,
-            latencyMs: 0,
-          });
-        }
-      } catch {
-        // Ignore malformed payloads
-      }
-    };
-
-    ws.onerror = () => {
-      setStatusMessage('PC WebSocket connection failed. Check host IP.');
-    };
-
-    ws.onclose = () => {
-      if (cameraModeRef.current === 'pc' && isTranslatingRef.current) {
-        setStatusMessage('PC webcam stream disconnected');
-      }
-    };
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void bridge.previewSignedSentence(wordsSnapshot, tone).then((result) => {
+        if (cancelled) return;
+        setLivePreview((prev) =>
+          prev && prev.key === currentKey
+            ? {
+                key: currentKey,
+                text: result.naturalEnglish,
+                provider: result.provider,
+                refining: false,
+              }
+            : prev,
+        );
+      });
+    }, 600);
 
     return () => {
-      ws.close();
-      wsRef.current = null;
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [cameraMode, isTranslating, isFocused, pcHost]);
-
-  const commitCapturedGesture = useCallback(
-    (nowMs: number) => {
-      const frames = gestureFramesRef.current;
-      gestureFramesRef.current = [];
-      pauseStartMsRef.current = null;
-
-      if (frames.length < MIN_SIGN_FRAMES) {
-        setPhase('waiting');
-        setStatusMessage('Waiting for sign...');
-        return;
-      }
-
-      const evaluation = evaluateSequence(frames);
-      if (evaluation && evaluation.accepted) {
-        const formatted = formatSignWord(evaluation.prediction.label);
-        const last = lastCommittedRef.current;
-        const isDuplicateRepeat =
-          last !== null &&
-          last.word.toLowerCase() === formatted.toLowerCase() &&
-          nowMs - last.tsMs < DUPLICATE_WORD_WINDOW_MS;
-
-        if (!isDuplicateRepeat && formatted) {
-          lastCommittedRef.current = { word: formatted, tsMs: nowMs };
-          setSentenceWords((prev) => [...prev, formatted]);
-          setLastMatch({
-            label: formatted,
-            confidence: evaluation.prediction.confidence,
-            latencyMs: evaluation.prediction.latencyMs,
-          });
-          setStatusMessage(
-            `Added "${formatted}" (${Math.round(evaluation.prediction.confidence * 100)}%)`,
-          );
-        } else {
-          setStatusMessage('Waiting for next sign...');
-        }
-      } else if (evaluation) {
-        if (evaluation.reason === 'low_motion') {
-          setStatusMessage('Too still — sign with fuller motion');
-        } else if (evaluation.reason === 'no_hands') {
-          setStatusMessage('No hands detected — bring hands into frame');
-        } else {
-          setStatusMessage('Sign unclear — hold handshape clearly');
-        }
-      }
-
-      cooldownUntilMsRef.current = nowMs + COOLDOWN_MS;
-      setPhase('cooldown');
-    },
-    [evaluateSequence, setPhase],
-  );
-
-  const handleWorkletFrame = useRunOnJS(
-    (
-      hasLeftHand: boolean,
-      hasRightHand: boolean,
-      luma: number,
-      isMirrored: boolean,
-      frameWidth: number,
-      frameHeight: number,
-      leftHandPoints: number[],
-      rightHandPoints: number[],
-      capturedCoords: number[] | null,
-    ) => {
-      const now = Date.now();
-      const tracker = fpsCounterRef.current;
-      tracker.frames += 1;
-      const elapsed = now - tracker.windowStart;
-      if (elapsed >= 500) {
-        tracker.fps = (tracker.frames * 1000) / elapsed;
-        tracker.frames = 0;
-        tracker.windowStart = now;
-      }
-
-      liveHudRef.current?.updateSnapshot({
-        hasFrame: true,
-        hasLeftHand,
-        hasRightHand,
-        luma,
-        isMirrored,
-        frameWidth,
-        frameHeight,
-        leftHandPoints,
-        rightHandPoints,
-        fps: tracker.fps,
-      });
-
-      if (!isTranslatingRef.current || cameraModeRef.current !== 'mobile') {
-        return;
-      }
-
-      const { velocity, current } = computeWristVelocity(
-        prevWristRef.current,
-        leftHandPoints,
-        rightHandPoints,
-        now,
-      );
-      prevWristRef.current = current;
-
-      const phase = gesturePhaseRef.current;
-      const hasHands = hasLeftHand || hasRightHand;
-
-      if (phase === 'cooldown') {
-        if (now >= cooldownUntilMsRef.current) {
-          setPhase('waiting');
-          setStatusMessage('Waiting for sign...');
-        }
-        return;
-      }
-
-      if (phase === 'waiting') {
-        if (hasHands && velocity >= START_VELOCITY_THRESHOLD) {
-          gestureFramesRef.current = [];
-          pauseStartMsRef.current = null;
-          if (capturedCoords && capturedCoords.length === FLOATS_PER_FRAME) {
-            gestureFramesRef.current.push(new Float32Array(capturedCoords));
-          }
-          setPhase('signing');
-          setStatusMessage('Signing detected...');
-        }
-        return;
-      }
-
-      if (phase === 'signing') {
-        if (capturedCoords && capturedCoords.length === FLOATS_PER_FRAME) {
-          gestureFramesRef.current.push(new Float32Array(capturedCoords));
-        }
-
-        const enoughFrames = gestureFramesRef.current.length >= MIN_SIGN_FRAMES;
-        if (gestureFramesRef.current.length >= MAX_SIGN_FRAMES) {
-          commitCapturedGesture(now);
-          return;
-        }
-
-        if (!hasHands || velocity < STOP_VELOCITY_THRESHOLD) {
-          if (pauseStartMsRef.current === null) {
-            pauseStartMsRef.current = now;
-          } else if (enoughFrames && now - pauseStartMsRef.current >= STOP_PAUSE_MS) {
-            commitCapturedGesture(now);
-          } else if (!hasHands && now - pauseStartMsRef.current >= STOP_PAUSE_MS && !enoughFrames) {
-            // Cancelled too early before a full sign
-            gestureFramesRef.current = [];
-            pauseStartMsRef.current = null;
-            setPhase('waiting');
-            setStatusMessage('Waiting for sign...');
-          }
-        } else {
-          pauseStartMsRef.current = null;
-        }
-      }
-    },
-    [commitCapturedGesture, setPhase],
-  );
-
-  const frameProcessor = useFrameProcessor(
-    (frame) => {
-      'worklet';
-      const buf = new Float32Array(FLOATS_PER_FRAME);
-      const meta = extractLandmarks(frame, buf);
-      if (!meta) return;
-
-      const shouldCapture = captureCoordsSV.value && (meta.hasLeftHand || meta.hasRightHand);
-      handleWorkletFrame(
-        meta.hasLeftHand,
-        meta.hasRightHand,
-        meta.luma,
-        meta.isMirrored,
-        meta.frameWidth,
-        meta.frameHeight,
-        meta.leftHandPoints,
-        meta.rightHandPoints,
-        shouldCapture ? Array.from(buf) : null,
-      );
-    },
-    [extractLandmarks, captureCoordsSV, handleWorkletFrame],
-  );
-
-  const handleToggleTranslation = useCallback(() => {
-    if (isTranslating) {
-      setIsTranslating(false);
-      setPhase('idle');
-      gestureFramesRef.current = [];
-      pauseStartMsRef.current = null;
-      setStatusMessage(
-        cameraMode === 'mobile' ? 'Tap Start to translate offline' : 'PC webcam paused',
-      );
-      return;
-    }
-
-    if (cameraMode === 'mobile') {
-      if (modelState !== 'loaded' || !pluginReady) {
-        setStatusMessage('Offline AI is loading. Try again shortly.');
-        return;
-      }
-      gestureFramesRef.current = [];
-      pauseStartMsRef.current = null;
-      prevWristRef.current = null;
-      liveHudRef.current?.reset();
-      setPhase('waiting');
-      setStatusMessage('Waiting for sign...');
-    }
-    setIsTranslating(true);
-  }, [isTranslating, cameraMode, modelState, pluginReady, setPhase]);
-
-  const handleUndo = useCallback(() => {
-    setSentenceWords((prev) => prev.slice(0, -1));
-  }, []);
+  }, [detector.sentenceWords, detector.gesturePhase, tone, bridge.messages.length, bridge.previewSignedSentence]);
 
   const handleClear = useCallback(() => {
-    setSentenceWords([]);
-    setLastMatch(null);
-    lastCommittedRef.current = null;
-    if (isTranslating && cameraMode === 'mobile') {
-      setStatusMessage('Waiting for sign...');
+    detector.handleClear();
+    setTone('statement');
+    setLivePreview(null);
+    if (bridge.latestSignedMessage) {
+      setClearedBannerId(bridge.latestSignedMessage.id);
     }
-  }, [isTranslating, cameraMode]);
+  }, [detector, bridge.latestSignedMessage]);
 
-  const sentenceText = useMemo(() => sentenceWords.join(' '), [sentenceWords]);
+  const handleSpeak = useCallback(() => {
+    if (!detector.sentenceWords.length || paused) return;
+    const words = [...detector.sentenceWords];
+    const currentKey = `${tone}|${words.join(' ')}`;
+    const precomputed =
+      livePreview && livePreview.key === currentKey && !livePreview.refining
+        ? { naturalEnglish: livePreview.text, provider: livePreview.provider }
+        : undefined;
+    setClearedBannerId(null);
+    detector.handleClear();
+    setTone('statement');
+    setLivePreview(null);
+    void bridge.sendSigned(words, { tone, precomputed });
+  }, [detector, paused, bridge, tone, livePreview]);
 
-  function handleSendAndSpeak() {
-    if (!sentenceWords.length || paused) return;
-    if (live) {
-      void bridge.sendSigned(sentenceWords);
-      handleClear();
-    } else {
-      void speakTextWithGeminiTts(sentenceText).then(result => {
-        if (result.reason) setStatusMessage(result.reason);
-      });
+  const handleCloseReplySheet = useCallback(() => {
+    if (bridge.mic === 'processing' || bridge.mic === 'starting') return;
+    if (bridge.mic === 'recording') {
+      void bridge.toggleMic();
     }
-  }
-
-  const handleSwitchMode = useCallback(
-    (mode: CameraMode) => {
-      if (mode === cameraMode) return;
-      setIsTranslating(false);
-      setPhase('idle');
-      gestureFramesRef.current = [];
-      setCameraMode(mode);
-      setStatusMessage(
-        mode === 'mobile' ? 'Tap Start to translate offline' : 'Ready for PC webcam stream',
-      );
-    },
-    [cameraMode, setPhase],
-  );
+    setReplyModalOpen(false);
+  }, [bridge]);
 
   const mobileCameraActive =
-    isFocused && !paused && cameraMode === 'mobile' && hasPermission && Boolean(device);
+    isFocused && !paused && hasPermission && Boolean(device);
 
-  const hudStatusText =
-    !isTranslating
-      ? 'Preview Ready'
-      : gesturePhase === 'signing'
-        ? 'Signing...'
-        : gesturePhase === 'cooldown'
-          ? 'Recognized'
-          : 'Waiting for sign...';
+  const hasAnyOutput = detector.sentenceWords.length > 0 || Boolean(activeSignedBanner);
 
-  const capturePanel = (<>
-        {/* Camera Stage */}
-        <View style={[styles.cameraCard, live && {flex:0, height:204}]}>
-          {cameraMode === 'mobile' ? (
-            !hasPermission ? (
-              <View style={styles.centeredFallback}>
-                <Ionicons name="camera-outline" size={42} color={COLORS.primary} />
-                <Text style={styles.fallbackTitle}>Camera Permission Required</Text>
-                <Text style={styles.fallbackBody}>
-                  Allow camera access to run offline hand tracking and sign translation.
-                </Text>
-                <TouchableOpacity
-                  style={styles.primaryBtn}
-                  onPress={requestPermission}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.primaryBtnText}>Grant Camera Access</Text>
-                </TouchableOpacity>
+  return (
+    <LinearGradient colors={['#FFFFFF', '#F8FAFC']} style={styles.container}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>Live Translator</Text>
+            <Text style={styles.subtitle}>Offline ASL camera · Two-way bridge</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.historyBtn}
+            onPress={() => setHistoryModalOpen(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="chatbubbles-outline" size={16} color="#0284C7" />
+            <Text style={styles.historyBtnText}>History</Text>
+            {bridge.messages.length > 0 ? (
+              <View style={styles.historyBadge}>
+                <Text style={styles.historyBadgeText}>{bridge.messages.length}</Text>
               </View>
-            ) : !device ? (
-              <View style={styles.centeredFallback}>
-                <Ionicons name="alert-circle-outline" size={42} color={COLORS.error} />
-                <Text style={styles.fallbackTitle}>Camera Unavailable</Text>
-                <Text style={styles.fallbackBody}>
-                  No {facing} camera sensor was found on this device.
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.cameraContainer}>
-                <Camera
-                  style={StyleSheet.absoluteFill}
-                  device={device}
-                  format={format}
-                  fps={30}
-                  isActive={mobileCameraActive}
-                  pixelFormat="yuv"
-                  resizeMode="cover"
-                  frameProcessor={frameProcessor}
-                  onError={(err) => setCameraErrorText(err.message)}
-                />
+            ) : null}
+          </TouchableOpacity>
+        </View>
 
-                <LiveCameraHud
-                  ref={liveHudRef}
-                  facing={facing}
-                  active={mobileCameraActive}
-                  statusText={hudStatusText}
-                />
-
-                <TouchableOpacity
-                  style={styles.flipBtn}
-                  onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="camera-reverse-outline" size={18} color="#FFFFFF" />
-                </TouchableOpacity>
-
-                {cameraErrorText || modelError ? (
-                  <View style={styles.errorToast}>
-                    <Text style={styles.errorToastText}>
-                      {cameraErrorText || modelError?.message}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            )
-          ) : (
-            <View style={styles.pcCard}>
-              <Ionicons name="desktop-outline" size={40} color={COLORS.primary} />
-              <Text style={styles.fallbackTitle}>PC Webcam Server</Text>
+        {/* Large Center Camera Stage */}
+        <View style={styles.cameraCard}>
+          {!hasPermission ? (
+            <View style={styles.centeredFallback}>
+              <Ionicons name="camera-outline" size={42} color={COLORS.primary} />
+              <Text style={styles.fallbackTitle}>Camera Permission Required</Text>
               <Text style={styles.fallbackBody}>
-                Stream sign predictions from your desktop server over local Wi-Fi.
+                Allow camera access to run offline hand tracking and live ASL translation.
               </Text>
-              <TextInput
-                style={styles.hostInput}
-                value={pcHost}
-                onChangeText={setPcHost}
-                placeholder="192.168.1.5:8000"
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="none"
-                autoCorrect={false}
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={requestPermission}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.primaryBtnText}>Grant Camera Access</Text>
+              </TouchableOpacity>
+            </View>
+          ) : !device ? (
+            <View style={styles.centeredFallback}>
+              <Ionicons name="alert-circle-outline" size={42} color={COLORS.error} />
+              <Text style={styles.fallbackTitle}>Camera Unavailable</Text>
+              <Text style={styles.fallbackBody}>
+                No {facing} camera sensor was found on this device.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.cameraContainer}>
+              <Camera
+                style={StyleSheet.absoluteFill}
+                device={device}
+                format={format}
+                fps={30}
+                isActive={mobileCameraActive}
+                pixelFormat="yuv"
+                resizeMode="cover"
+                frameProcessor={detector.frameProcessor}
+                onError={(err) => setCameraErrorText(err.message)}
               />
+
+              <LiveCameraHud
+                ref={liveHudRef}
+                facing={facing}
+                active={mobileCameraActive}
+                statusText={detector.hudStatusText}
+              />
+
+              <TouchableOpacity
+                style={styles.flipPillBtn}
+                onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="camera-reverse-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.flipPillText}>
+                  {facing === 'front' ? 'Front' : 'Back'}
+                </Text>
+              </TouchableOpacity>
+
+              {cameraErrorText || modelError ? (
+                <View style={styles.errorToast}>
+                  <Text style={styles.errorToastText}>
+                    {cameraErrorText || modelError?.message}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           )}
         </View>
 
-        {/* Bottom Translation Panel */}
-        <View style={[styles.transcriptPanel, { marginBottom: 12 }]}>
+        {/* Compact Live Output & Controls */}
+        <View style={styles.transcriptPanel}>
           <View style={styles.statusHeader}>
             <View style={styles.statusLeft}>
               <View
                 style={[
                   styles.phaseDot,
                   {
-                    backgroundColor: !isTranslating
+                    backgroundColor: !detector.isTranslating
                       ? '#94A3B8'
-                      : gesturePhase === 'signing'
+                      : detector.gesturePhase === 'signing'
                         ? '#EF4444'
-                        : gesturePhase === 'cooldown'
+                        : detector.gesturePhase === 'cooldown'
                           ? '#10B981'
                           : '#38BDF8',
                   },
                 ]}
               />
               <Text style={styles.statusText} numberOfLines={1}>
-                {statusMessage}
+                {detector.statusMessage}
               </Text>
             </View>
 
-            {lastMatch ? (
+            {detector.lastMatch ? (
               <View style={styles.confidenceChip}>
                 <Text style={styles.confidenceChipText}>
-                  {lastMatch.label} · {Math.round(lastMatch.confidence * 100)}%
+                  {detector.lastMatch.label} · {Math.round(detector.lastMatch.confidence * 100)}%
                 </Text>
               </View>
             ) : null}
           </View>
 
           <ScrollView
-            nestedScrollEnabled style={styles.sentenceBox}
+            style={styles.sentenceBox}
             contentContainerStyle={styles.sentenceBoxContent}
             showsVerticalScrollIndicator={false}
           >
-            {live && sentenceWords.length ? (
-              <View style={styles.glossTray}>
-                {sentenceWords.map((word, index) => <Text key={index} style={styles.glossChip}>{word}</Text>)}
+            {detector.sentenceWords.length > 0 ? (
+              <View style={styles.previewWrap}>
+                <View style={styles.previewSentenceRow}>
+                  <Text style={styles.sentenceText}>
+                    {(livePreview && livePreview.key === sentenceKey
+                      ? livePreview.text
+                      : glossToOfflineEnglish(detector.sentenceWords, tone)) ||
+                      detector.sentenceWords.join(' ')}
+                  </Text>
+                  <View
+                    style={[
+                      styles.sourceBadge,
+                      livePreview?.provider && livePreview.provider !== 'offline_fallback'
+                        ? styles.sourceBadgeAi
+                        : styles.sourceBadgeOffline,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.sourceBadgeText,
+                        livePreview?.provider && livePreview.provider !== 'offline_fallback'
+                          ? styles.sourceBadgeTextAi
+                          : styles.sourceBadgeTextOffline,
+                      ]}
+                    >
+                      {livePreview?.refining
+                        ? 'Refining...'
+                        : livePreview?.provider && livePreview.provider !== 'offline_fallback'
+                          ? 'AI Context'
+                          : 'Offline Grammar'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.glossTray}>
+                  {detector.sentenceWords.map((word, index) => (
+                    <View key={`${word}-${index}`} style={styles.glossChip}>
+                      <Text style={styles.glossChipText}>{word}</Text>
+                    </View>
+                  ))}
+                  <TouchableOpacity
+                    style={styles.undoInlineChip}
+                    onPress={detector.handleUndo}
+                    activeOpacity={0.75}
+                  >
+                    <Ionicons name="backspace-outline" size={12} color="#475569" />
+                    <Text style={styles.undoInlineText}>Undo</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            ) : sentenceText ? (
-              <Text style={styles.sentenceText}>{sentenceText}</Text>
+            ) : activeSignedBanner ? (
+              <View style={styles.spokenBannerRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.sentenceText}>
+                    {activeSignedBanner.naturalEnglish}
+                  </Text>
+                  <Text style={styles.bannerGlossCaption}>
+                    {activeSignedBanner.rawGloss.join(' · ').toUpperCase()}
+                    {activeSignedBanner.voiceStatus
+                      ? ` · ${activeSignedBanner.voiceStatus}`
+                      : ''}
+                  </Text>
+                </View>
+                {activeSignedBanner.audioUri ? (
+                  <TouchableOpacity
+                    style={styles.inlineReplayBtn}
+                    onPress={() =>
+                      activeSignedBanner.audioUri &&
+                      bridge.replay(activeSignedBanner.audioUri)
+                    }
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="volume-high" size={16} color="#0284C7" />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             ) : (
               <Text style={styles.sentencePlaceholder}>
-                Recognized ASL words will appear here...
+                Tap Start and sign in ASL — words appear here.
               </Text>
             )}
           </ScrollView>
+
+          {(detector.isTranslating || detector.sentenceWords.length > 0) ? (
+            <View style={styles.toneBar}>
+              {TONE_OPTIONS.map((item) => {
+                const activeTone = tone === item.value;
+                return (
+                  <TouchableOpacity
+                    key={item.value}
+                    style={[styles.tonePill, activeTone && styles.tonePillActive]}
+                    onPress={() => setTone(item.value)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.tonePillText, activeTone && styles.tonePillTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
 
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={[
                 styles.toggleBtn,
-                isTranslating ? styles.toggleBtnStop : styles.toggleBtnStart,
+                detector.isTranslating ? styles.toggleBtnStop : styles.toggleBtnStart,
               ]}
               disabled={paused}
-              onPress={handleToggleTranslation}
+              onPress={detector.handleToggleTranslation}
               activeOpacity={0.85}
             >
               <Ionicons
-                name={isTranslating ? 'pause' : 'play'}
-                size={18}
+                name={detector.isTranslating ? 'pause' : 'play'}
+                size={16}
                 color="#FFFFFF"
               />
               <Text style={styles.toggleBtnText}>
-                {isTranslating ? 'Stop' : 'Start'}
+                {detector.isTranslating ? 'Stop' : 'Start'}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.secondaryActionBtn, sentenceWords.length === 0 && styles.disabledBtn]}
-              onPress={handleUndo}
-              disabled={sentenceWords.length === 0}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="arrow-undo-outline" size={18} color={COLORS.text} />
-              <Text style={styles.secondaryActionLabel}>Undo</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.secondaryActionBtn, sentenceWords.length === 0 && styles.disabledBtn]}
+              style={[styles.secondaryActionBtn, !hasAnyOutput && styles.disabledBtn]}
               onPress={handleClear}
-              disabled={sentenceWords.length === 0}
+              disabled={!hasAnyOutput}
               activeOpacity={0.8}
             >
-              <Ionicons name="trash-outline" size={18} color={COLORS.error} />
+              <Ionicons name="trash-outline" size={17} color={COLORS.error} />
               <Text style={[styles.secondaryActionLabel, { color: COLORS.error }]}>
                 Clear
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.secondaryActionBtn, sentenceWords.length === 0 && styles.disabledBtn]}
-              onPress={handleSendAndSpeak}
-              disabled={sentenceWords.length === 0 || paused}
+              style={[
+                styles.secondaryActionBtn,
+                detector.sentenceWords.length === 0 && styles.disabledBtn,
+              ]}
+              onPress={handleSpeak}
+              disabled={detector.sentenceWords.length === 0 || paused}
               activeOpacity={0.8}
             >
-              <Ionicons name="volume-high-outline" size={18} color={COLORS.primaryContainer} />
-              <Text style={[styles.secondaryActionLabel, { color: COLORS.primaryContainer }]}>
-                {live ? 'Send & Speak' : 'Speak'}
+              <Ionicons name="volume-high-outline" size={17} color="#0284C7" />
+              <Text style={[styles.secondaryActionLabel, { color: '#0284C7' }]}>
+                Speak
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
-  </>);
-  return (
-    <LinearGradient colors={['#FFFFFF', '#F8FAFC']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Header & Mode Switch */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{live ? 'Live Bridge' : 'Quick Sign'}</Text>
-            <Text style={styles.subtitle}>
-              {live ? 'Sign, speak or type' : cameraMode === 'mobile' ? 'Offline phone camera' : 'PC Webcam Companion'}
-            </Text>
-          </View>
 
-          <View style={styles.modeSwitcher}>
-            {['Live Bridge', 'Quick Sign'].map((label, index) => {
-              const selected = live === (index === 0);
-              return (
-                <TouchableOpacity
-                  key={label}
-                  style={[styles.modeTab, selected && styles.modeTabActive]}
-                  onPress={() => {
-                    if (selected) return;
-                    handleSwitchMode('mobile');
-                    setIsTranslating(false);
-                    setPhase('idle');
-                    gestureFramesRef.current = [];
-                    setLive(index === 0);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.modeTabText, selected && styles.modeTabTextActive]}>
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            <TouchableOpacity
+              style={styles.replyPrimaryBtn}
+              onPress={() => setReplyModalOpen(true)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="chatbubble-ellipses-outline" size={17} color="#FFFFFF" />
+              <Text style={styles.replyPrimaryText}>Reply</Text>
+            </TouchableOpacity>
           </View>
         </View>
-        {!live && <View style={[styles.modeSwitcher, {alignSelf:'flex-start', marginBottom:8}]}>
-            <TouchableOpacity
-              style={[styles.modeTab, cameraMode === 'mobile' && styles.modeTabActive]}
-              onPress={() => handleSwitchMode('mobile')}
-            >
-              <Text
-                style={[
-                  styles.modeTabText,
-                  cameraMode === 'mobile' && styles.modeTabTextActive,
-                ]}
-              >
-                Phone AI
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modeTab, cameraMode === 'pc' && styles.modeTabActive]}
-              onPress={() => handleSwitchMode('pc')}
-            >
-              <Text
-                style={[styles.modeTabText, cameraMode === 'pc' && styles.modeTabTextActive]}
-              >
-                PC Cam
-              </Text>
-            </TouchableOpacity>
-        </View>}
-        {live ? (
+
+        {/* Partner Reply Bottom Sheet */}
+        <Modal
+          visible={replyModalOpen}
+          transparent
+          animationType="slide"
+          onRequestClose={handleCloseReplySheet}
+        >
           <KeyboardAvoidingView
-            style={{ flex: 1 }}
+            style={styles.sheetBackdrop}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <ScrollView
-              ref={liveScroll}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingBottom: 24 }}
-              showsVerticalScrollIndicator={false}
-              onContentSizeChange={() => {
-                if (lastScrolledMessage.current === bridge.messages.length) return;
-                lastScrolledMessage.current = bridge.messages.length;
-                liveScroll.current?.scrollToEnd({ animated: true });
-              }}
-            >
-              {capturePanel}
-              <BridgeConversationList
-                messages={bridge.messages}
-                onReplay={bridge.replay}
-                onPlay={bridge.openPartner}
-                onStarter={(text) => {
-                  bridge.setDraft(text);
-                  setTimeout(() => liveScroll.current?.scrollToEnd({ animated: true }), 80);
-                }}
-                busy={paused}
-              />
-              <Text style={styles.composerLabel}>Hearing reply</Text>
+            <TouchableOpacity
+              style={styles.sheetDismissArea}
+              activeOpacity={1}
+              onPress={handleCloseReplySheet}
+            />
+            <View style={styles.sheetCard}>
+              <View style={styles.sheetHandle} />
+              <View style={styles.sheetHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetTitle}>Reply to Signer</Text>
+                  <Text style={styles.sheetSub}>
+                    Type or record voice — signs play automatically on screen
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.modalCloseBtn}
+                  onPress={handleCloseReplySheet}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="close" size={20} color="#475569" />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.starterRow}
+              >
+                {REPLY_STARTERS.map((phrase) => (
+                  <TouchableOpacity
+                    key={phrase}
+                    style={styles.starterChip}
+                    onPress={() => bridge.setDraft(phrase)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.starterChipText}>{phrase}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
               <TextInput
                 style={styles.composerInput}
                 value={bridge.draft}
                 onChangeText={bridge.setDraft}
-                accessibilityLabel="Hearing reply"
-                placeholder="Type a reply"
-                placeholderTextColor="#64748B"
+                accessibilityLabel="Reply message"
+                placeholder="Type in English or Vietnamese..."
+                placeholderTextColor="#94A3B8"
                 maxLength={500}
                 returnKeyType="send"
-                onFocus={() =>
-                  setTimeout(() => liveScroll.current?.scrollToEnd({ animated: true }), 120)
-                }
                 onSubmitEditing={() => {
                   void bridge.sendText();
                 }}
               />
-              <View style={styles.composerActions}>
-                <BridgeButton
-                  label={bridge.busy ? 'Sending...' : 'Send reply'}
+
+              <View style={styles.sheetActions}>
+                <TouchableOpacity
+                  style={[
+                    styles.sendSignsBtn,
+                    (bridge.busy ||
+                      bridge.mic !== 'idle' ||
+                      !bridge.draft.trim()) &&
+                      styles.disabledBtn,
+                  ]}
                   onPress={bridge.sendText}
-                  selected
-                  disabled={bridge.busy || paused || !bridge.draft.trim()}
-                />
-                <BridgeButton
-                  label={
-                    bridge.mic === 'recording'
-                      ? 'Stop (' + bridge.seconds + '/10s)'
-                      : bridge.mic === 'starting'
-                        ? 'Opening mic...'
-                        : bridge.mic === 'processing'
-                          ? 'Translating...'
-                          : 'Record voice'
+                  disabled={
+                    bridge.busy || bridge.mic !== 'idle' || !bridge.draft.trim()
                   }
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="send" size={16} color="#FFFFFF" />
+                  <Text style={styles.sendSignsText}>
+                    {bridge.busy ? 'Translating...' : 'Send & Show Signs'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.micBtn,
+                    bridge.mic === 'recording' && styles.micBtnRecording,
+                    (bridge.busy ||
+                      bridge.mic === 'starting' ||
+                      bridge.mic === 'processing') &&
+                      styles.disabledBtn,
+                  ]}
                   onPress={bridge.toggleMic}
                   disabled={
-                    bridge.busy || bridge.mic === 'starting' || bridge.mic === 'processing'
+                    bridge.busy ||
+                    bridge.mic === 'starting' ||
+                    bridge.mic === 'processing'
                   }
-                />
+                  activeOpacity={0.85}
+                >
+                  <Ionicons
+                    name={bridge.mic === 'recording' ? 'stop-circle' : 'mic-outline'}
+                    size={18}
+                    color={bridge.mic === 'recording' ? '#FFFFFF' : '#0284C7'}
+                  />
+                  <Text
+                    style={[
+                      styles.micBtnText,
+                      bridge.mic === 'recording' && { color: '#FFFFFF' },
+                    ]}
+                  >
+                    {bridge.mic === 'recording'
+                      ? `Stop (${bridge.seconds}/10s)`
+                      : bridge.mic === 'starting'
+                        ? 'Opening...'
+                        : bridge.mic === 'processing'
+                          ? 'Translating...'
+                          : 'Record Voice'}
+                  </Text>
+                </TouchableOpacity>
               </View>
+
               <Text accessibilityLiveRegion="polite" style={styles.voiceHint}>
                 {bridge.notice ||
-                  'Voice replies are sent to Gemini. Recording stops after 10 seconds.'}
+                  'Voice recording stops automatically at 10 seconds.'}
               </Text>
-            </ScrollView>
+            </View>
           </KeyboardAvoidingView>
-        ) : (
-          capturePanel
-        )}
-        {bridge.partner && <Modal visible animationType="fade" onRequestClose={bridge.closePartner}>
-          <SafeAreaView style={{flex:1, backgroundColor:'#FFFFFF'}}>
-            <SignSequencePlayer message={bridge.partner.message} initialFlip={bridge.partner.flipped} onClose={bridge.closePartner}/>
+        </Modal>
+
+        {/* Conversation History Modal */}
+        <Modal
+          visible={historyModalOpen}
+          animationType="slide"
+          onRequestClose={() => setHistoryModalOpen(false)}
+        >
+          <SafeAreaView style={styles.historyModalSafe} edges={['top', 'bottom']}>
+            <View style={styles.historyModalHeader}>
+              <Text style={styles.historyModalTitle}>Conversation History</Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setHistoryModalOpen(false)}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="close" size={20} color="#475569" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView
+              contentContainerStyle={styles.historyScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <BridgeConversationList
+                messages={bridge.messages}
+                onReplay={bridge.replay}
+                onPlay={(msg, flipped) => {
+                  setHistoryModalOpen(false);
+                  bridge.openPartner(msg, flipped);
+                }}
+                onStarter={(text) => {
+                  setHistoryModalOpen(false);
+                  bridge.setDraft(text);
+                  setReplyModalOpen(true);
+                }}
+                busy={bridge.mic !== 'idle'}
+              />
+            </ScrollView>
           </SafeAreaView>
-        </Modal>}
+        </Modal>
+
+        {/* Partner Sign Sequence Modal (Video | Avatar 250 + Flip 180°) */}
+        {bridge.partner ? (
+          <Modal
+            visible
+            animationType="fade"
+            onRequestClose={bridge.closePartner}
+          >
+            <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+              <SignSequencePlayer
+                message={bridge.partner.message}
+                initialFlip={bridge.partner.flipped}
+                onClose={bridge.closePartner}
+              />
+            </SafeAreaView>
+          </Modal>
+        ) : null}
       </SafeAreaView>
     </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
-  glossTray: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  glossChip: { color: '#075985', backgroundColor: '#E0F2FE', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  composerLabel:{fontSize:16,fontWeight:'700',color:'#0F172A',marginBottom:6},
-  composerInput:{backgroundColor:'#FFFFFF',borderColor:'#E2E8F0',borderWidth:1,borderRadius:12,padding:12,color:'#0F172A'},
-  composerActions:{flexDirection:'row',gap:8,marginTop:8},
-  voiceHint:{fontSize:12,color:'#475569',marginVertical:6},
   container: {
     flex: 1,
   },
@@ -870,34 +689,42 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.headlineMedium,
     fontSize: 22,
     fontWeight: '700',
-    color: COLORS.text,
+    color: '#0F172A',
   },
   subtitle: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
+    color: '#475569',
   },
-  modeSwitcher: {
+  historyBtn: {
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
-    borderRadius: BORDER_RADIUS.pill,
-    padding: 3,
-  },
-  modeTab: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: BORDER_RADIUS.pill,
-  },
-  modeTabActive: {
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     ...SHADOWS.sm,
   },
-  modeTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
+  historyBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
   },
-  modeTabTextActive: {
-    color: COLORS.primaryContainer,
+  historyBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#0EA5E9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  historyBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   cameraCard: {
     flex: 1,
@@ -911,18 +738,24 @@ const styles = StyleSheet.create({
   cameraContainer: {
     flex: 1,
   },
-  flipBtn: {
+  flipPillBtn: {
     position: 'absolute',
     right: 12,
     top: 48,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+  },
+  flipPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   errorToast: {
     position: 'absolute',
@@ -946,14 +779,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 12,
   },
-  pcCard: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    gap: 10,
-  },
   fallbackTitle: {
     ...TYPOGRAPHY.headlineMedium,
     fontSize: 20,
@@ -966,18 +791,6 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
-  },
-  hostInput: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: BORDER_RADIUS.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: COLORS.text,
-    marginTop: 4,
   },
   primaryBtn: {
     backgroundColor: COLORS.primary,
@@ -993,10 +806,11 @@ const styles = StyleSheet.create({
   transcriptPanel: {
     backgroundColor: '#FFFFFF',
     borderRadius: BORDER_RADIUS.lg,
-    padding: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    gap: 10,
+    gap: 8,
+    marginBottom: 10,
     ...SHADOWS.soft,
   },
   statusHeader: {
@@ -1034,7 +848,7 @@ const styles = StyleSheet.create({
   },
   sentenceBox: {
     minHeight: 54,
-    maxHeight: 84,
+    maxHeight: 118,
     backgroundColor: '#F8FAFC',
     borderRadius: BORDER_RADIUS.md,
     borderWidth: 1,
@@ -1044,59 +858,333 @@ const styles = StyleSheet.create({
     padding: 10,
     justifyContent: 'center',
   },
-  sentenceText: {
-    ...TYPOGRAPHY.bodyLarge,
-    fontSize: 16,
+  previewWrap: {
+    gap: 7,
+  },
+  previewSentenceRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sourceBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  sourceBadgeAi: {
+    backgroundColor: '#E0F2FE',
+    borderColor: '#7DD3FC',
+  },
+  sourceBadgeOffline: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#CBD5E1',
+  },
+  sourceBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  sourceBadgeTextAi: {
+    color: '#0284C7',
+  },
+  sourceBadgeTextOffline: {
+    color: '#475569',
+  },
+  glossTray: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    alignItems: 'center',
+  },
+  glossChip: {
+    backgroundColor: '#E0F2FE',
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  glossChipText: {
+    color: '#0369A1',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  undoInlineChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  undoInlineText: {
+    color: '#475569',
+    fontSize: 11,
     fontWeight: '600',
-    color: COLORS.text,
+  },
+  toneBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tonePill: {
+    flex: 1,
+    height: 28,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tonePillActive: {
+    backgroundColor: '#E0F2FE',
+    borderColor: '#0EA5E9',
+  },
+  tonePillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  tonePillTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
+  },
+  spokenBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bannerGlossCaption: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  inlineReplayBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#E0F2FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sentenceText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    lineHeight: 20,
   },
   sentencePlaceholder: {
-    ...TYPOGRAPHY.bodyMedium,
-    fontSize: 14,
+    fontSize: 13,
     color: '#94A3B8',
   },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   toggleBtn: {
-    flex: 1.2,
+    flex: 1.05,
     height: 44,
-    borderRadius: BORDER_RADIUS.pill,
+    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
   },
   toggleBtnStart: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#0284C7',
   },
   toggleBtnStop: {
     backgroundColor: '#EF4444',
   },
   toggleBtnText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   secondaryActionBtn: {
-    flex: 1,
+    flex: 0.85,
     height: 44,
-    borderRadius: BORDER_RADIUS.md,
+    borderRadius: 12,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 1,
   },
   disabledBtn: {
     opacity: 0.45,
   },
   secondaryActionLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.text,
+  },
+  replyPrimaryBtn: {
+    flex: 1.15,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#0EA5E9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  replyPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  // Reply Bottom Sheet
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheetDismissArea: {
+    flex: 1,
+  },
+  sheetCard: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 24,
+    borderTopWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 12,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  sheetTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  sheetSub: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 2,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  starterRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  starterChip: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  starterChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  composerInput: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  sheetActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  sendSignsBtn: {
+    flex: 1.2,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#0EA5E9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  sendSignsText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  micBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  micBtnRecording: {
+    backgroundColor: '#EF4444',
+    borderColor: '#EF4444',
+  },
+  micBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  voiceHint: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  // History Modal
+  historyModalSafe: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
+  historyModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  historyModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  historyScrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 28,
   },
 });

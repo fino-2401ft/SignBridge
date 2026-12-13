@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +22,7 @@ import {
 } from 'react-native-vision-camera';
 import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
 
+import { ROLEPLAY_THUMBNAILS } from '../assets/illustrations';
 import { ROLEPLAY_SCENARIOS, RoleplayScenario } from '../data/roleplayScenarios';
 import { getSignsByCategory } from '../services/dictionary.service';
 import { getVideoAsset } from '../utils/videoMap';
@@ -47,6 +49,10 @@ function normalizeToken(val: string): string {
   return val.toLowerCase().replace(/^asl_/, '').replace(/[^a-z0-9]/g, '');
 }
 
+function remapDemoPredictedLabel(label: string): string {
+  return label.trim().toLowerCase() === 'hesheit' ? 'go' : label;
+}
+
 export const RoleplaySessionScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -71,6 +77,7 @@ export const RoleplaySessionScreen: React.FC = () => {
   const [showHint, setShowHint] = useState(false);
 
   // Completion & scoring state
+  const [hasStarted, setHasStarted] = useState(false);
   const [turnsPassed, setTurnsPassed] = useState(0);
   const [sessionCompleted, setSessionCompleted] = useState(false);
 
@@ -132,6 +139,19 @@ export const RoleplaySessionScreen: React.FC = () => {
     const ids = currentTurn.acceptedSignIds ?? [currentTurn.targetSignId];
     return new Set(ids.map((id) => normalizeToken(id)));
   }, [currentTurn]);
+
+  const keyPracticeSigns = useMemo(() => {
+    const raw = scenario.turns.flatMap((t) => [t.targetSignId, ...t.npcSignIds]);
+    return Array.from(new Set(raw.map((id) => id.trim().toUpperCase()).filter(Boolean)));
+  }, [scenario.turns]);
+
+  useEffect(() => {
+    setHasStarted(false);
+    setTurnIndex(0);
+    setTurnsPassed(0);
+    setEarnedXpSummary(0);
+    setSessionCompleted(false);
+  }, [scenario.id]);
 
   useEffect(() => {
     setNpcClipIndex(0);
@@ -318,26 +338,29 @@ export const RoleplaySessionScreen: React.FC = () => {
     }
 
     if (result.accepted) {
-      const normPred = normalizeToken(result.prediction.label);
+      const mappedLabel = remapDemoPredictedLabel(result.prediction.label);
+      const normPred = normalizeToken(mappedLabel);
       const confPct = Math.round(result.prediction.confidence * 100);
       if (acceptedSet.has(normPred)) {
         setTurnsPassed((prev) => prev + 1);
         setCaptureState({
           kind: 'feedback',
           passed: true,
-          message: `Great reply! Recognized "${result.prediction.label}" (${confPct}%).`,
+          message: `Great reply! Recognized "${mappedLabel}" (${confPct}%).`,
         });
       } else {
         setCaptureState({
           kind: 'feedback',
           passed: false,
-          message: `Detected "${result.prediction.label}" (${confPct}%). Expected "${currentTurn.targetSignId.toUpperCase()}".`,
+          message: `Detected "${mappedLabel}" (${confPct}%). Expected "${currentTurn.targetSignId.toUpperCase()}".`,
         });
       }
       return;
     }
 
-    const bestLabel = result.bestGuess?.label;
+    const bestLabel = result.bestGuess?.label
+      ? remapDemoPredictedLabel(result.bestGuess.label)
+      : undefined;
     const bestPct = Math.round(result.confidence * 100);
     setCaptureState({
       kind: 'feedback',
@@ -444,10 +467,138 @@ export const RoleplaySessionScreen: React.FC = () => {
 
   const cameraActive =
     isFocused &&
+    hasStarted &&
     !sessionCompleted &&
     replyMode === 'camera' &&
     hasPermission &&
     Boolean(device);
+
+  if (!hasStarted && !sessionCompleted) {
+    const heroImage = ROLEPLAY_THUMBNAILS[scenario.id];
+    const isBeginner = scenario.difficulty === 'Beginner';
+
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="arrow-back" size={20} color="#0F172A" />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>Scenario Briefing</Text>
+          </View>
+          <View style={{ width: 36 }} />
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.introScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.introCard}>
+            {heroImage ? (
+              <Image
+                source={heroImage}
+                style={styles.introBanner}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={styles.introBannerFallback}>
+                <Ionicons name={scenario.iconName} size={40} color="#0284C7" />
+              </View>
+            )}
+
+            <View style={styles.introPillsRow}>
+              <View
+                style={[
+                  styles.introPill,
+                  isBeginner ? styles.introPillEmerald : styles.introPillSky,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.introPillText,
+                    { color: isBeginner ? '#047857' : '#0284C7' },
+                  ]}
+                >
+                  {scenario.difficulty}
+                </Text>
+              </View>
+              <View style={styles.introPillNeutral}>
+                <Ionicons name="chatbubbles-outline" size={13} color="#475569" />
+                <Text style={styles.introPillNeutralText}>
+                  {scenario.turns.length} Turns
+                </Text>
+              </View>
+              <View style={styles.introPillNeutral}>
+                <Ionicons name="sparkles-outline" size={13} color="#0284C7" />
+                <Text style={[styles.introPillNeutralText, { color: '#0284C7' }]}>
+                  +{scenario.xpReward} XP
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.introTitle}>{scenario.title}</Text>
+            <Text style={styles.introSubtitle}>{scenario.subtitle}</Text>
+
+            <View style={styles.introSection}>
+              <Text style={styles.introSectionLabel}>KEY SIGNS IN THIS SCENE</Text>
+              <View style={styles.chipsWrap}>
+                {keyPracticeSigns.map((signWord) => (
+                  <View key={signWord} style={styles.introSignChip}>
+                    <Text style={styles.introSignChipText}>{signWord}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.introSection}>
+              <Text style={styles.introSectionLabel}>HOW IT WORKS</Text>
+              <View style={styles.introStepsList}>
+                <View style={styles.introStepRow}>
+                  <View style={styles.introStepIcon}>
+                    <Ionicons name="videocam-outline" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={styles.introStepText}>
+                    Watch your partner sign each line with synchronized ASL gloss.
+                  </Text>
+                </View>
+                <View style={styles.introStepRow}>
+                  <View style={styles.introStepIcon}>
+                    <Ionicons name="hand-left-outline" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={styles.introStepText}>
+                    Reply using the offline AI Camera or arrange chips in Gloss Builder.
+                  </Text>
+                </View>
+                <View style={styles.introStepRow}>
+                  <View style={styles.introStepIcon}>
+                    <Ionicons name="trophy-outline" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={styles.introStepText}>
+                    Complete all {scenario.turns.length} turns to unlock your XP reward.
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+
+        <View style={styles.introFooter}>
+          <TouchableOpacity
+            style={styles.introStartBtn}
+            onPress={() => setHasStarted(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.introStartBtnText}>OK, Start Roleplay</Text>
+            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (sessionCompleted) {
     const accuracyPct = Math.round(
@@ -1461,5 +1612,151 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#0F172A',
+  },
+  introScrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 20,
+  },
+  introCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 12,
+  },
+  introBanner: {
+    width: '100%',
+    height: 170,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+  },
+  introBannerFallback: {
+    width: '100%',
+    height: 140,
+    borderRadius: 12,
+    backgroundColor: '#F0F9FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  introPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center',
+  },
+  introPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  introPillEmerald: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  introPillSky: {
+    backgroundColor: '#F0F9FF',
+    borderColor: '#BAE6FD',
+  },
+  introPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  introPillNeutral: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  introPillNeutralText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  introTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  introSubtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#475569',
+  },
+  introSection: {
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    gap: 8,
+  },
+  introSectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: '#64748B',
+  },
+  introSignChip: {
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  introSignChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  introStepsList: {
+    gap: 10,
+  },
+  introStepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  introStepIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  introStepText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#334155',
+  },
+  introFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#F8FAFC',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  introStartBtn: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#0284C7',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  introStartBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

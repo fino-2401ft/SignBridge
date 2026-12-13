@@ -22,11 +22,16 @@ import {
   communityDeckService,
   VERIFIED_DEMO_SET,
 } from '../services/communityDeck.service';
+import { hasAvatarSign, hasStudioAvatarSign } from '../data/avatarMotionCatalog';
+import { getVideoAsset } from '../utils/videoMap';
 import { CustomExercise, Sign } from '../types/data.types';
 
 const SUGGESTED_TAGS = ['Beginner', 'Daily', 'Conversation', 'Family', 'Colors'] as const;
-const MIN_SIGNS = 3;
-const MAX_SIGNS = 15;
+const MIN_SIGNS = 1;
+const SEARCH_FILLER_WORDS = new Set([
+  'a', 'an', 'the', 'to', 'of', 'in', 'on', 'at', 'for', 'with',
+  'and', 'or', 'is', 'am', 'are', 'was', 'were', 'be', 'my',
+]);
 
 export const DeckEditorScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -67,11 +72,21 @@ export const DeckEditorScreen: React.FC = () => {
         ]);
         if (!mounted) return;
 
-        // Sort: 14 verified PASS signs first, then remaining ISLR AI Ready, then Video-Only
+        // Sort: Video + Studio 3D + Verified AI first, then local video / AI ready, then remote / 3D, then remaining
+        const getSignScore = (s: Sign): number => {
+          const hasLocalVideo = Boolean(getVideoAsset(s.id));
+          const hasAnyVideo = hasLocalVideo || Boolean(s.videoURL);
+          const isVerified = VERIFIED_DEMO_SET.has(s.id.toLowerCase());
+          const hasStudio3d = hasStudioAvatarSign(s.id) || hasStudioAvatarSign(s.title);
+          return (
+            (hasLocalVideo ? 16 : hasAnyVideo ? 4 : 0) +
+            (isVerified ? 8 : s.aiCameraSupported ? 4 : 0) +
+            (hasStudio3d ? 2 : hasAvatarSign(s.id) ? 1 : 0)
+          );
+        };
         const sorted = [...fetchedSigns].sort((a, b) => {
-          const aVer = VERIFIED_DEMO_SET.has(a.id.toLowerCase()) ? 2 : a.aiCameraSupported ? 1 : 0;
-          const bVer = VERIFIED_DEMO_SET.has(b.id.toLowerCase()) ? 2 : b.aiCameraSupported ? 1 : 0;
-          if (aVer !== bVer) return bVer - aVer;
+          const scoreDiff = getSignScore(b) - getSignScore(a);
+          if (scoreDiff !== 0) return scoreDiff;
           return a.title.localeCompare(b.title);
         });
 
@@ -108,12 +123,48 @@ export const DeckEditorScreen: React.FC = () => {
   const filteredSigns = useMemo(() => {
     const q = signSearch.trim().toLowerCase();
     if (!q) return allSigns;
-    return allSigns.filter(
+
+    const directMatches = allSigns.filter(
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.category.toLowerCase().includes(q) ||
         s.id.toLowerCase().includes(q),
     );
+    if (!q.includes(' ') && directMatches.length > 0) {
+      return directMatches;
+    }
+
+    const rawTokens = q
+      .split(/[\s,.;!?]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const meaningfulTokens = rawTokens.filter(
+      (t) => !SEARCH_FILLER_WORDS.has(t) && t.length >= 2,
+    );
+    const tokens = meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens;
+    if (tokens.length === 0) return allSigns;
+
+    const scored = allSigns
+      .map((s) => {
+        const titleLower = s.title.toLowerCase();
+        const idLower = s.id.toLowerCase();
+        const catLower = s.category.toLowerCase();
+        let relevance = 0;
+        for (const tok of tokens) {
+          if (titleLower === tok || idLower === tok) {
+            relevance += 10;
+          } else if (titleLower.includes(tok) || idLower.includes(tok)) {
+            relevance += 4;
+          } else if (catLower.includes(tok)) {
+            relevance += 1;
+          }
+        }
+        return { sign: s, relevance };
+      })
+      .filter((entry) => entry.relevance > 0)
+      .sort((a, b) => b.relevance - a.relevance);
+
+    return scored.map((entry) => entry.sign);
   }, [allSigns, signSearch]);
 
   const generatedExercises = useMemo(
@@ -132,19 +183,11 @@ export const DeckEditorScreen: React.FC = () => {
   );
 
   const handleToggleSign = (signId: string) => {
-    setSelectedSignIds((prev) => {
-      if (prev.includes(signId)) {
-        return prev.filter((id) => id !== signId);
-      }
-      if (prev.length >= MAX_SIGNS) {
-        Alert.alert(
-          'Sign Limit Reached',
-          `Each deck supports up to ${MAX_SIGNS} signs to keep practice sessions focused.`,
-        );
-        return prev;
-      }
-      return [...prev, signId];
-    });
+    setSelectedSignIds((prev) =>
+      prev.includes(signId)
+        ? prev.filter((id) => id !== signId)
+        : [...prev, signId],
+    );
   };
 
   const handleToggleTag = (tag: string) => {
@@ -222,7 +265,6 @@ export const DeckEditorScreen: React.FC = () => {
   const canSave =
     title.trim().length > 0 &&
     selectedSignIds.length >= MIN_SIGNS &&
-    selectedSignIds.length <= MAX_SIGNS &&
     !saving;
 
   const handleSaveDeck = async () => {
@@ -372,7 +414,7 @@ export const DeckEditorScreen: React.FC = () => {
         {/* Step 2: Sign Picker */}
         <View style={styles.card}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>2. Pick Signs ({MIN_SIGNS}–{MAX_SIGNS})</Text>
+            <Text style={styles.sectionTitle}>2. Pick Signs</Text>
             <View
               style={[
                 styles.countPill,
@@ -390,7 +432,7 @@ export const DeckEditorScreen: React.FC = () => {
                   },
                 ]}
               >
-                {selectedSignIds.length} / {MAX_SIGNS} · {aiReadyCount} AI Ready
+                {selectedSignIds.length} Selected · {aiReadyCount} AI Ready
               </Text>
             </View>
           </View>
@@ -399,7 +441,7 @@ export const DeckEditorScreen: React.FC = () => {
             <Ionicons name="search-outline" size={17} color="#94A3B8" />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search signs (e.g., hello, water, morning)..."
+              placeholder="Search signs or type a sentence (e.g., go home sleep)..."
               placeholderTextColor="#94A3B8"
               value={signSearch}
               onChangeText={setSignSearch}
@@ -408,7 +450,7 @@ export const DeckEditorScreen: React.FC = () => {
           </View>
 
           <View style={styles.signListContainer}>
-            {filteredSigns.slice(0, 40).map((sign) => {
+            {filteredSigns.map((sign) => {
               const selected = selectedSignIds.includes(sign.id);
               const isVerifiedDemo = VERIFIED_DEMO_SET.has(sign.id.toLowerCase());
               const isAi = Boolean(sign.aiCameraSupported);

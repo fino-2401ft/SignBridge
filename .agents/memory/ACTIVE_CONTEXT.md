@@ -84,3 +84,19 @@
 - Translate offers Live Bridge and Quick Sign. Signed turns appear immediately, with asynchronous naturalization and voice playback. Typed or recorded replies use the sign video sequencer.
 - TypeScript exited 0, all four service tests passed, Android Metro returned HTTP 200 (10,657,715 bytes), and the protected native/package diff was empty.
 - Pending Samsung S23 acceptance: live mic/TTS, interruption and camera resume, remote/missing media, partner flip and airplane-mode conversation. The Phase 1 acceptance tag awaits device testing.
+
+## 2026-12-12 - Live Bridge checkpoints and offline avatar
+
+- Phase 1 checkpoint `67ff2e4`, annotated tag `live-bridge-phase-1` and `backup/main` verified on GitHub. Code-verified, pending S23 device test.
+- Phase 2 Tasks 6-9 are in the local working tree. Built 250 motions (4,500 frames, 941,174 bytes) from the manifest parquet clips. The generator blends missing elbows toward rest. Partner view and Dictionary now offer offline Canvas playback.
+- TypeScript passed. Seven bridge tests, two elbow tests and a desktop Canvas playback smoke check passed. Android Metro returned 200 (11,661,772 bytes); protected native/package diff empty.
+- Pending: physical Samsung S23 playback FPS, sign readability and combined Phase 1 microphone/camera/partner playback checks. Phase 2 remains untagged.
+
+
+## Phiên 2026-12-13 · Live Bridge Phase 2, Golden Demo & Full UX Polish (`live-bridge-phase-2`)
+
+- [x] **Sign Avatar 2.5D 3 tầng & 62 Video/Thumb cục bộ**: Bổ sung `video_avatar_extras.json` (39 từ) + `demo_studio_avatar.json` (23 từ 36 keyframe), nâng cấp `avatarCanvasHtml.ts` (Catmull-Rom, `stabilizeClip`, `0.25x–1.0x`, Loop, Zoom 1.35x, Skeleton phân màu), mở rộng `videoMap.ts` & `signThumbMap.ts` lên 62 `.mp4`/`.jpg`.
+- [x] **Live Two-Way Bridge & Fast TTS**: Thêm `src/utils/aslToEnglishGrammar.ts` (ngữ pháp ASL → English offline + ngữ cảnh `recentTurns`), thanh ngữ điệu `Statement | Question ? | Negative`, Fast MP3 TTS (~427 ms) ưu tiên trước Gemini TTS, và Progressive Karaoke Card trong `SignSequencePlayer.tsx`.
+- [x] **Practice & Curriculum UX**: Hands-Free Auto-Detect trong `PracticeScreen.tsx` (bỏ đếm ngược 3-2-1, công tắc `Pause/Start`), ánh xạ `hesheit → go`, tái thiết kế Bài học 1 (`LessonScreen.tsx`) với trình phát Video & 3D Avatar, Roleplay Scenario Briefing, Creator Studio bỏ giới hạn 15 từ + tìm kiếm đa từ khóa.
+- [x] **Profile, Gamification & Native Picker**: Chi `100 XP` mở khóa sớm Unit (`unlockedPaths` đồng bộ Learn & Practice), 3 BXH (`Total XP`, `Day Streak`, `Signs Mastered`) + Learner Achievements Modal, cài `expo-image-picker` (build & install `app-debug.apk` JDK 17 lên Samsung S23), Featured ASL Dictionary Card trên Home, `LearningPathScreen` cuộn toàn trang, sửa cắt khung Achievements.
+- [x] **Verification & GitHub**: `npx tsc --noEmit` exit `0`, `test-live-bridge.cjs` 8/8 pass, `test_avatar_motion.py` 2/2 pass, cập nhật `docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md`, commit & push lên `backup/main` kèm tag `live-bridge-phase-2`.

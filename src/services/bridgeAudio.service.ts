@@ -6,6 +6,7 @@ let activeSound: Audio.Sound | null = null;
 let activeRecording: Audio.Recording | null = null;
 let generation = 0;
 let pending = Promise.resolve();
+const ttsCache = new Map<string, string>();
 function exclusive<T>(task: () => Promise<T>): Promise<T> {
   const result = pending.then(task);
   pending = result.then(
@@ -33,7 +34,11 @@ export function startVoiceRecording(): Promise<Audio.Recording> {
   return exclusive(async () => {
     await unloadSound();
     if (activeRecording) throw new Error('Microphone already in use.');
-    const permission = await Audio.requestPermissionsAsync();
+    const existingPerm =
+      typeof Audio.getPermissionsAsync === 'function' ? await Audio.getPermissionsAsync() : null;
+    const permission = existingPerm?.granted
+      ? existingPerm
+      : await Audio.requestPermissionsAsync();
     if (!permission.granted) throw new Error('Allow microphone access or type your reply.');
     try {
       await Audio.setAudioModeAsync({ ...playbackMode, allowsRecordingIOS: true });
@@ -76,7 +81,11 @@ async function readRecording(uri: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
-      if ('close' in blob && typeof blob.close === 'function') blob.close();
+      try {
+        if ('close' in blob && typeof blob.close === 'function') blob.close();
+      } catch {
+        /* Ignore native blob close errors. */
+      }
     };
     reader.onload = () => {
       const data = typeof reader.result === 'string' ? reader.result.split(',')[1] : '';
@@ -160,15 +169,33 @@ export function replayAudioUri(uri: string) {
   return play(uri, ++generation);
 }
 
-export async function speakTextWithGeminiTts(
-  text: string,
-): Promise<{ ok: boolean; audioUri?: string; reason?: string }> {
-  const ticket = ++generation;
+async function fetchFastMp3TtsDataUri(text: string): Promise<string> {
+  const clean = text.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!clean) throw new Error('Empty text.');
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 6000);
   try {
-    const key = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
-    if (!key || key.startsWith('sk-or-')) throw new Error('Voice unavailable.');
+    const url =
+      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=' +
+      encodeURIComponent(clean);
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    });
+    if (!res.ok) throw new Error(`Fast TTS HTTP ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.byteLength < 256) throw new Error('Empty TTS audio.');
+    return 'data:audio/mpeg;base64,' + fromByteArray(bytes);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchGeminiTtsDataUri(text: string, key: string): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
       {
@@ -184,18 +211,62 @@ export async function speakTextWithGeminiTts(
         }),
       },
     );
-    if (!res.ok) throw new Error('Voice unavailable.');
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      console.warn('[BridgeAudio] Gemini TTS HTTP error:', res.status, errBody.slice(0, 160));
+      throw new Error('Voice unavailable.');
+    }
     const inlinePart = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.inlineData;
     const pcm: unknown = inlinePart?.data;
     if (typeof pcm !== 'string') throw new Error('Empty audio.');
     const sampleRate = parsePcmSampleRate(inlinePart?.mimeType);
-    const audioUri = pcmBase64ToWavDataUri(pcm, sampleRate);
-    await play(audioUri, ticket);
-    return { ok: true, audioUri };
-  } catch {
-    if (ticket === generation) Vibration.vibrate(40);
-    return { ok: false, reason: 'Voice unavailable. Text is ready.' };
+    return pcmBase64ToWavDataUri(pcm, sampleRate);
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+export async function speakTextWithGeminiTts(
+  text: string,
+): Promise<{ ok: boolean; audioUri?: string; reason?: string }> {
+  const ticket = ++generation;
+  const cacheKey = text.trim().toLowerCase();
+  const cachedUri = cacheKey ? ttsCache.get(cacheKey) : undefined;
+  if (cachedUri) {
+    try {
+      await play(cachedUri, ticket);
+      return { ok: true, audioUri: cachedUri };
+    } catch {
+      ttsCache.delete(cacheKey);
+    }
+  }
+  try {
+    const key = (process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '').trim();
+    if (!key || key.startsWith('sk-or-')) throw new Error('Voice unavailable.');
+
+    let audioUri: string;
+    try {
+      audioUri = await fetchFastMp3TtsDataUri(text);
+    } catch (fastErr) {
+      console.warn(
+        '[BridgeAudio] Fast MP3 TTS failed, falling back to Gemini TTS:',
+        fastErr instanceof Error ? fastErr.message : fastErr,
+      );
+      audioUri = await fetchGeminiTtsDataUri(text, key);
+    }
+
+    if (cacheKey) {
+      if (ttsCache.size >= 30) {
+        const oldest = ttsCache.keys().next().value;
+        if (oldest !== undefined) ttsCache.delete(oldest);
+      }
+      ttsCache.set(cacheKey, audioUri);
+    }
+    await play(audioUri, ticket);
+    return { ok: true, audioUri };
+  } catch (err) {
+    console.warn('[BridgeAudio] speakTextWithGeminiTts failed:', err instanceof Error ? err.message : err);
+    if (ticket === generation) Vibration.vibrate(40);
+    return { ok: false, reason: 'Voice unavailable. Text is ready.' };
   }
 }

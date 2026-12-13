@@ -96,9 +96,11 @@ export function autoGenerateExercises(
         targetSignId: signId,
       });
     } else {
-      const distractors = allTitles
-        .filter((t) => t.toLowerCase() !== signTitle.toLowerCase())
-        .slice(0, 3);
+      const fallbackTitles = Object.values(signsMap).map((s) => s.title);
+      const distractorPool = Array.from(
+        new Set([...allTitles, ...fallbackTitles]),
+      ).filter((t) => t.toLowerCase() !== signTitle.toLowerCase());
+      const distractors = distractorPool.slice(0, 3);
       const options = [signTitle, ...distractors];
       exercises.push({
         id: `ex_${idx}_mc_${signId}`,
@@ -138,7 +140,7 @@ function normalizeDeckDoc(id: string, raw: Record<string, unknown>): CommunityDe
 
 export const communityDeckService = {
   createDeck: async (input: CreateDeckInput): Promise<CommunityDeck> => {
-    const cleanIds = Array.from(new Set(input.signIds)).slice(0, 15);
+    const cleanIds = Array.from(new Set(input.signIds));
     const now = Date.now();
     const deckRef = doc(collection(db, DECKS_COLLECTION));
     const deck: CommunityDeck = {
@@ -187,7 +189,7 @@ export const communityDeckService = {
     }
 
     const nextSignIds = patch.signIds
-      ? Array.from(new Set(patch.signIds)).slice(0, 15)
+      ? Array.from(new Set(patch.signIds))
       : existing.signIds;
 
     const updates: Partial<CommunityDeck> = {
@@ -293,7 +295,7 @@ export const communityDeckService = {
     userId: string,
     authorName: string,
   ): Promise<CommunityDeck> => {
-    const cleanIds = Array.from(new Set(sourceDeck.signIds)).slice(0, 15);
+    const cleanIds = Array.from(new Set(sourceDeck.signIds));
     const now = Date.now();
     const deckRef = doc(collection(db, DECKS_COLLECTION));
     const baseTitle = sourceDeck.title.replace(/\s*\(Saved\)$/i, '').trim();

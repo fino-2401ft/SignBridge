@@ -26,7 +26,13 @@ import { VERIFIED_DEMO_SIGN_IDS } from '../services/communityDeck.service';
 
 export const COMPLETED_ROLEPLAY_STORAGE_KEY = '@signbridge/completed_roleplays_v1';
 
-export const RoleplayHubScreen: React.FC = () => {
+export interface RoleplayHubScreenProps {
+  embedded?: boolean;
+}
+
+export const RoleplayHubScreen: React.FC<RoleplayHubScreenProps> = ({
+  embedded = false,
+}) => {
   const navigation = useNavigation<any>();
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [availableSignIds, setAvailableSignIds] = useState<string[]>([
@@ -90,31 +96,12 @@ export const RoleplayHubScreen: React.FC = () => {
     navigation.navigate('RoleplaySession', { scenarioId: scenario.id });
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {/* Top Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.75}
-        >
-          <Ionicons name="arrow-back" size={20} color="#0F172A" />
-        </TouchableOpacity>
-
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Interactive Roleplay</Text>
-          <Text style={styles.headerSubtitle}>
-            Practice real-world ASL dialogues turn by turn
-          </Text>
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+  const scrollBody = (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
         {/* Scenario Cards */}
         <Text style={styles.sectionLabel}>Scenarios</Text>
         {ROLEPLAY_SCENARIOS.map((scenario) => {
@@ -286,8 +273,35 @@ export const RoleplayHubScreen: React.FC = () => {
               </View>
             </View>
           ) : null}
+      </View>
+    </ScrollView>
+  );
+
+  if (embedded) {
+    return <View style={styles.embeddedWrap}>{scrollBody}</View>;
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      {/* Top Bar */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="arrow-back" size={20} color="#0F172A" />
+        </TouchableOpacity>
+
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Interactive Roleplay</Text>
+          <Text style={styles.headerSubtitle}>
+            Practice real-world ASL dialogues turn by turn
+          </Text>
         </View>
-      </ScrollView>
+      </View>
+
+      {scrollBody}
     </SafeAreaView>
   );
 };
@@ -296,6 +310,10 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  embeddedWrap: {
+    flex: 1,
+    marginHorizontal: -16,
   },
   header: {
     flexDirection: 'row',

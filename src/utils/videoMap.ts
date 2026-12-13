@@ -95,6 +95,8 @@ export function getVideoAsset(id: string): any {
       return require('../../assets/extracted_videos/baby.mp4');
     case 'blue':
       return require('../../assets/extracted_videos/blue.mp4');
+    case 'bye':
+      return require('../../assets/extracted_videos/bye.mp4');
     case 'drink':
       return require('../../assets/extracted_videos/drink.mp4');
     case 'eat':
@@ -103,8 +105,14 @@ export function getVideoAsset(id: string): any {
       return require('../../assets/extracted_videos/father.mp4');
     case 'five':
       return require('../../assets/extracted_videos/five.mp4');
+    case 'food':
+      return require('../../assets/extracted_videos/food.mp4');
     case 'friend':
       return require('../../assets/extracted_videos/friend.mp4');
+    case 'give':
+      return require('../../assets/extracted_videos/give.mp4');
+    case 'go':
+      return require('../../assets/extracted_videos/go.mp4');
     case 'goodbye':
       return require('../../assets/extracted_videos/goodbye.mp4');
     case 'green':
@@ -115,12 +123,20 @@ export function getVideoAsset(id: string): any {
       return require('../../assets/extracted_videos/help.mp4');
     case 'home':
       return require('../../assets/extracted_videos/home.mp4');
+    case 'hot':
+      return require('../../assets/extracted_videos/hot.mp4');
+    case 'hungry':
+      return require('../../assets/extracted_videos/hungry.mp4');
     case 'like':
       return require('../../assets/extracted_videos/like.mp4');
+    case 'morning':
+      return require('../../assets/extracted_videos/morning.mp4');
     case 'mother':
       return require('../../assets/extracted_videos/mother.mp4');
     case 'need':
       return require('../../assets/extracted_videos/need.mp4');
+    case 'night':
+      return require('../../assets/extracted_videos/night.mp4');
     case 'no':
       return require('../../assets/extracted_videos/no.mp4');
     case 'one':
@@ -141,12 +157,18 @@ export function getVideoAsset(id: string): any {
       return require('../../assets/extracted_videos/thankyou.mp4');
     case 'three':
       return require('../../assets/extracted_videos/three.mp4');
+    case 'tomorrow':
+      return require('../../assets/extracted_videos/tomorrow.mp4');
     case 'two':
       return require('../../assets/extracted_videos/two.mp4');
     case 'understand':
       return require('../../assets/extracted_videos/understand.mp4');
+    case 'wait':
+      return require('../../assets/extracted_videos/wait.mp4');
     case 'want':
       return require('../../assets/extracted_videos/want.mp4');
+    case 'water':
+      return require('../../assets/extracted_videos/water.mp4');
     case 'work':
       return require('../../assets/extracted_videos/work.mp4');
     case 'yes':

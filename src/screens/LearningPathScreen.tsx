@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, Alert } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,12 +21,15 @@ const getPathIcon = (pathId: string): keyof typeof Ionicons.glyphMap => {
   return 'book-outline'; // default
 };
 
+const UNLOCK_UNIT_XP_COST = 100;
+
 export const LearningPathScreen = () => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { progress, loading: progressLoading } = useProgress();
+  const { progress, loading: progressLoading, unlockPathWithXP } = useProgress();
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
+  const [unlockingPathId, setUnlockingPathId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchPaths = async () => {
@@ -54,10 +57,8 @@ export const LearningPathScreen = () => {
   const totalPaths = paths.length;
   const overallPct = totalPaths > 0 ? Math.round((completedPathsCount / totalPaths) * 100) : 0;
 
-  // Only translate Vietnamese or old path IDs — English titles are returned as-is
   const translateTitle = (title: string) => {
     const t = title.toLowerCase();
-    // Only translate if it's clearly a Vietnamese string
     if (t.includes('bảng chữ cái')) return 'ASL Alphabet';
     if (t.includes('chào hỏi') || t.includes('greeting')) return 'Greetings & Meetings';
     if (t.includes('giao tiếp')) return 'Essential Communication';
@@ -66,7 +67,6 @@ export const LearningPathScreen = () => {
     if (t.includes('cuộc sống') || t.includes('hàng ngày')) return 'Daily Life';
     if (t.includes('gia đình')) return 'Family & Friends';
     if (t.includes('số đếm')) return 'ASL Numbers';
-    // Return the original title (already English)
     return title;
   };
 
@@ -79,7 +79,6 @@ export const LearningPathScreen = () => {
     if (d.includes('số') && d.includes('đếm')) return 'Master numbers and simple counting signs';
     if (d.includes('hàng ngày') || d.includes('daily life')) return 'Activities and places for everyday life';
     if (d.includes('gia đình') || d.includes('bạn bè')) return 'Vocabulary about loved ones and friends';
-    // Return original description (already English)
     return desc;
   };
 
@@ -89,92 +88,139 @@ export const LearningPathScreen = () => {
       <View style={styles.blobBR} />
 
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        {/* Header */}
-        <Animatable.View animation="fadeInDown" delay={50} style={styles.header}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.title}>Learning Path</Text>
-            <Text style={styles.subtitle}>{completedPathsCount} of {totalPaths} units completed</Text>
-          </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              style={styles.dictPillBtn}
-              onPress={() => navigation.navigate('Dictionary')}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="book-outline" size={16} color="#0284C7" />
-              <Text style={styles.dictPillText}>Dictionary</Text>
-            </TouchableOpacity>
-            <View style={styles.xpBadge}>
-              <Ionicons name="star" size={15} color="#2DC7FF" style={{ marginRight: 5 }} />
-              <Text style={styles.xpText}>{progress?.totalXP || 0} XP</Text>
-            </View>
-          </View>
-        </Animatable.View>
-
-        {/* Overall Progress */}
-        <Animatable.View animation="fadeInUp" delay={100} style={styles.overallProgressWrapper}>
-          <View style={styles.overallProgressCard}>
-            <View style={styles.progressRow}>
-              <Text style={styles.progressLabel}>Overall Completion</Text>
-              <Text style={styles.progressPct}>{overallPct}%</Text>
-            </View>
-            <View style={styles.overallBarBg}>
-              <LinearGradient
-                colors={['#2DC7FF', '#00A3E0']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={[styles.overallBarFill, { width: `${overallPct}%` }]}
-              />
-            </View>
-          </View>
-
-          <View style={styles.hubRow}>
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() => navigation.navigate('CreatorStudio')}
-              activeOpacity={0.85}
-            >
-              <Image source={ILLUSTRATIONS.studioHub} style={styles.hubThumb} resizeMode="cover" />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.creatorEntryTitle} numberOfLines={1}>
-                  Creator Studio
-                </Text>
-                <Text style={styles.creatorEntrySub} numberOfLines={2}>
-                  Build custom ASL decks
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() => navigation.navigate('RoleplayHub')}
-              activeOpacity={0.85}
-            >
-              <Image source={ILLUSTRATIONS.roleplayCoffee} style={styles.hubThumb} resizeMode="cover" />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.creatorEntryTitle} numberOfLines={1}>
-                  Roleplay Studio
-                </Text>
-                <Text style={styles.creatorEntrySub} numberOfLines={2}>
-                  Dialogues & AI Tutor
-                </Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-        </Animatable.View>
-
-        {/* Level List */}
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 12) + 24 }]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 12) + 28 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
+          {/* Compact Single-Row Header (scrolls naturally with lessons) */}
+          <Animatable.View animation="fadeInDown" delay={50} style={styles.header}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={styles.title} numberOfLines={1}>
+                Learning Path
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {completedPathsCount} of {totalPaths} units completed
+              </Text>
+            </View>
+            <View style={styles.headerRight}>
+              <TouchableOpacity
+                style={styles.dictPillBtn}
+                onPress={() => navigation.navigate('Dictionary')}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="book-outline" size={15} color="#0284C7" />
+                <Text style={styles.dictPillText}>Dictionary</Text>
+              </TouchableOpacity>
+              <View style={styles.xpBadge}>
+                <Ionicons name="star" size={14} color="#0284C7" style={{ marginRight: 4 }} />
+                <Text style={styles.xpText}>{progress?.totalXP || 0} XP</Text>
+              </View>
+            </View>
+          </Animatable.View>
+
+          {/* Overall Progress & Quick Studio Row */}
+          <Animatable.View animation="fadeInUp" delay={100} style={styles.overallProgressWrapper}>
+            <LinearGradient
+              colors={['#FFFFFF', '#F0F9FF']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.overallProgressCard}
+            >
+              <View style={styles.progressRow}>
+                <Text style={styles.progressLabel}>Overall Completion</Text>
+                <View style={styles.progressPctPill}>
+                  <Text style={styles.progressPct}>{overallPct}%</Text>
+                </View>
+              </View>
+              <View style={styles.overallBarBg}>
+                <LinearGradient
+                  colors={['#2DC7FF', '#0284C7']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.overallBarFill, { width: `${Math.max(4, overallPct)}%` }]}
+                />
+              </View>
+              <Text style={styles.overallHintText}>
+                Earn XP from lessons or AI Practice to unlock upcoming units early
+              </Text>
+            </LinearGradient>
+
+            <View style={styles.hubRow}>
+              <TouchableOpacity
+                style={styles.hubCard}
+                onPress={() => navigation.navigate('CreatorStudio')}
+                activeOpacity={0.85}
+              >
+                <Image source={ILLUSTRATIONS.studioHub} style={styles.hubThumb} resizeMode="cover" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.creatorEntryTitle} numberOfLines={1}>
+                    Creator Studio
+                  </Text>
+                  <Text style={styles.creatorEntrySub} numberOfLines={1}>
+                    Build custom decks
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.hubCard}
+                onPress={() => navigation.navigate('RoleplayHub')}
+                activeOpacity={0.85}
+              >
+                <Image source={ILLUSTRATIONS.roleplayCoffee} style={styles.hubThumb} resizeMode="cover" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.creatorEntryTitle} numberOfLines={1}>
+                    Roleplay
+                  </Text>
+                  <Text style={styles.creatorEntrySub} numberOfLines={1}>
+                    Dialogs & AI Tutor
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </Animatable.View>
           {paths.map((path, index) => {
             const isCompleted = progress?.completedPaths?.includes(path.id);
+            const isXpUnlocked = Boolean(progress?.unlockedPaths?.includes(path.id));
             let isLocked = false;
             if (index > 0) {
               const prevPath = paths[index - 1];
-              isLocked = !progress?.completedPaths?.includes(prevPath.id);
+              isLocked = !progress?.completedPaths?.includes(prevPath.id) && !isXpUnlocked;
             }
+            const userXP = progress?.totalXP || 0;
+            const canAffordUnlock = userXP >= UNLOCK_UNIT_XP_COST;
+            const unitTitle = translateTitle(path.title);
+
+            const handleUnlockEarly = () => {
+              if (!canAffordUnlock) {
+                Alert.alert(
+                  'Not Enough XP',
+                  `You need ${UNLOCK_UNIT_XP_COST} XP to unlock "${unitTitle}" early. Keep practicing or complete lessons to earn more XP!`,
+                );
+                return;
+              }
+              Alert.alert(
+                'Unlock Unit Early',
+                `Spend ${UNLOCK_UNIT_XP_COST} XP to unlock "${unitTitle}" now? You will have ${userXP - UNLOCK_UNIT_XP_COST} XP remaining.`,
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: `Unlock (${UNLOCK_UNIT_XP_COST} XP)`,
+                    onPress: async () => {
+                      setUnlockingPathId(path.id);
+                      const ok = await unlockPathWithXP(path.id, UNLOCK_UNIT_XP_COST);
+                      setUnlockingPathId(null);
+                      if (!ok) {
+                        Alert.alert('Unlock Failed', 'Could not unlock this unit. Please check your connection and try again.');
+                      }
+                    },
+                  },
+                ],
+              );
+            };
 
             // Count completed lessons for this path
             const completedInPath = (progress?.completedLessons || []).filter(
@@ -270,8 +316,45 @@ export const LearningPathScreen = () => {
                     </View>
                   )}
 
-                  {/* Row 3: Actions side-by-side with generous gap and padding */}
-                  {!isLocked && (
+                  {/* Row 3: Actions side-by-side or Unlock Early CTA when locked */}
+                  {isLocked ? (
+                    <View style={styles.lockedFooterRow}>
+                      <Text style={styles.lockedHintText}>
+                        Complete previous unit or spend XP
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.unlockXpBtn,
+                          !canAffordUnlock && styles.unlockXpBtnMuted,
+                        ]}
+                        onPress={handleUnlockEarly}
+                        disabled={unlockingPathId === path.id}
+                        activeOpacity={0.82}
+                      >
+                        {unlockingPathId === path.id ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Ionicons
+                              name={canAffordUnlock ? 'lock-open-outline' : 'star-outline'}
+                              size={14}
+                              color={canAffordUnlock ? '#FFFFFF' : '#64748B'}
+                            />
+                            <Text
+                              style={[
+                                styles.unlockXpBtnText,
+                                !canAffordUnlock && styles.unlockXpBtnTextMuted,
+                              ]}
+                            >
+                              {canAffordUnlock
+                                ? `Unlock · ${UNLOCK_UNIT_XP_COST} XP`
+                                : `Need ${UNLOCK_UNIT_XP_COST} XP`}
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
                     <View style={styles.actionRowFull}>
                       <TouchableOpacity
                         style={[styles.learnBtn, path.id === 'intro' && { flex: 1 }]}
@@ -327,74 +410,85 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(45,199,255,0.08)',
   },
   header: {
+    width: '100%',
+    maxWidth: 600,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
   title: {
-    ...TYPOGRAPHY.headlineLarge,
-    color: COLORS.text,
-    fontWeight: 'bold',
+    fontSize: 23,
+    color: '#0F172A',
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   subtitle: {
-    ...TYPOGRAPHY.bodyMedium,
-    color: COLORS.textSecondary,
+    fontSize: 12.5,
+    color: '#64748B',
     marginTop: 2,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   dictPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
     backgroundColor: '#E0F2FE',
     borderWidth: 1,
     borderColor: '#BAE6FD',
   },
   dictPillText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#0284C7',
   },
   xpBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
-    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    backgroundColor: '#FFFFFF',
   },
   xpText: {
-    ...TYPOGRAPHY.labelLarge,
-    color: COLORS.primary,
-    fontWeight: 'bold',
+    fontSize: 12,
+    color: '#0284C7',
+    fontWeight: '800',
   },
   overallProgressWrapper: {
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 16,
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
   },
   overallProgressCard: {
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 20,
+    padding: 15,
     borderWidth: 1,
-    borderColor: 'rgba(45, 199, 255, 0.2)',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#BAE6FD',
     ...SHADOWS.soft,
+  },
+  progressPctPill: {
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  overallHintText: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 8,
   },
   hubRow: {
     flexDirection: 'row',
@@ -405,19 +499,19 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 11,
-    paddingVertical: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    gap: 10,
+    gap: 9,
     ...SHADOWS.soft,
   },
   hubThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: '#F0F9FF',
   },
   creatorEntryIcon: {
@@ -430,13 +524,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   creatorEntryTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   creatorEntrySub: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: '#475569',
+    marginTop: 1,
   },
   progressRow: {
     flexDirection: 'row',
@@ -672,5 +767,41 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  lockedFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  lockedHintText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  unlockXpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#0284C7',
+  },
+  unlockXpBtnMuted: {
+    backgroundColor: '#E2E8F0',
+  },
+  unlockXpBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  unlockXpBtnTextMuted: {
+    color: '#64748B',
   },
 });

@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Audio } from 'expo-av';
 import type { BridgeMessage, DeafSignMessage, HearingReplyMessage } from '../types/bridge.types';
+import type { SignTone } from '../utils/aslToEnglishGrammar';
+import { glossToOfflineEnglish } from '../utils/aslToEnglishGrammar';
 import { useSignsList } from './useDictionary';
-import { naturalizeAslGloss, translateToAslSequence } from '../services/bridgeAi.service';
+import {
+  type ConversationTurnContext,
+  naturalizeAslGloss,
+  translateToAslSequence,
+} from '../services/bridgeAi.service';
 import {
   releaseRecording,
   replayAudioUri,
@@ -14,7 +20,7 @@ import {
 
 type Mic = 'idle' | 'starting' | 'recording' | 'processing';
 type ReplyInput = Parameters<typeof translateToAslSequence>[0];
-export function useLiveBridge(active: boolean, live: boolean) {
+export function useLiveBridge(active: boolean, live = true, onReplyReady?: () => void) {
   const { signs } = useSignsList();
   const [messages, setMessages] = useState<BridgeMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -32,7 +38,22 @@ export function useLiveBridge(active: boolean, live: boolean) {
   const serial = useRef(0);
   const replyLock = useRef(false);
   const micLock = useRef(false);
+  const messagesRef = useRef<BridgeMessage[]>(messages);
+  messagesRef.current = messages;
   const id = () => String(++serial.current);
+
+  const getRecentContext = useCallback((): ConversationTurnContext[] => {
+    return messagesRef.current.slice(-3).map((m) => ({
+      role: m.sender === 'deaf_sign' ? 'signer' : 'partner',
+      text: m.sender === 'deaf_sign' ? m.naturalEnglish : m.spokenEnglish,
+    }));
+  }, []);
+
+  const previewSignedSentence = useCallback(
+    (words: readonly string[], tone: SignTone) =>
+      naturalizeAslGloss(words, { tone, recentTurns: getRecentContext() }),
+    [getRecentContext],
+  );
   const clearTimer = () => {
     if (timer.current !== null) clearInterval(timer.current);
     timer.current = null;
@@ -71,23 +92,38 @@ export function useLiveBridge(active: boolean, live: boolean) {
       prev.map((m) => (m.id === messageId && m.sender === 'deaf_sign' ? { ...m, ...patch } : m)),
     );
 
-  async function sendSigned(words: string[]) {
+  async function sendSigned(
+    words: string[],
+    options?: {
+      tone?: SignTone;
+      precomputed?: {
+        naturalEnglish: string;
+        provider: 'gemini' | 'openrouter' | 'offline_fallback';
+      };
+    },
+  ) {
     if (!words.length || micLock.current || partner) return;
     const epoch = session.current;
     const voice = ++voiceTurn.current;
     const messageId = id();
+    const tone: SignTone = options?.tone ?? 'statement';
+    const initialSentence =
+      options?.precomputed?.naturalEnglish || glossToOfflineEnglish(words, tone);
     setMessages((prev) => [
       ...prev,
       {
         id: messageId,
         sender: 'deaf_sign',
         rawGloss: words,
-        naturalEnglish: words.join(' '),
+        naturalEnglish: initialSentence,
         createdAt: Date.now(),
-        provider: 'offline_fallback',
+        provider: options?.precomputed?.provider ?? 'offline_fallback',
       },
     ]);
-    const natural = await naturalizeAslGloss(words);
+    const natural =
+      options?.precomputed && options.precomputed.provider !== 'offline_fallback'
+        ? options.precomputed
+        : await naturalizeAslGloss(words, { tone, recentTurns: getRecentContext() });
     if (session.current !== epoch) return;
     updateSigned(messageId, natural);
     if (voice !== voiceTurn.current) return;
@@ -97,9 +133,9 @@ export function useLiveBridge(active: boolean, live: boolean) {
       updateSigned(messageId, { audioUri: result.audioUri, voiceStatus: result.reason });
   }
 
-  async function translate(input: ReplyInput, epoch: number) {
+  async function translate(input: ReplyInput, epoch: number): Promise<HearingReplyMessage | null> {
     const sequence = await translateToAslSequence(input, signs);
-    if (session.current !== epoch) return;
+    if (session.current !== epoch) return null;
     const message: HearingReplyMessage = {
       ...sequence,
       id: id(),
@@ -109,6 +145,7 @@ export function useLiveBridge(active: boolean, live: boolean) {
     };
     setMessages((prev) => [...prev, message]);
     if (input.kind === 'text') setDraft((value) => (value.trim() === input.text ? '' : value));
+    return message;
   }
 
   async function sendText() {
@@ -117,14 +154,19 @@ export function useLiveBridge(active: boolean, live: boolean) {
     replyLock.current = true;
     setBusy(true);
     setNotice('');
+    let created: HearingReplyMessage | null = null;
     try {
-      await translate({ kind: 'text', text: draft.trim() }, epoch);
+      created = await translate({ kind: 'text', text: draft.trim() }, epoch);
     } catch {
       if (epoch === session.current) setNotice('Could not translate. Please try again.');
     } finally {
       if (epoch === session.current) {
         replyLock.current = false;
         setBusy(false);
+        if (created) {
+          onReplyReady?.();
+          openPartner(created, false);
+        }
       }
     }
   }
@@ -136,16 +178,28 @@ export function useLiveBridge(active: boolean, live: boolean) {
     recording.current = null;
     clearTimer();
     setMic('processing');
+    let created: HearingReplyMessage | null = null;
     try {
       const data = await stopVoiceRecordingToBase64(current);
-      if (epoch === session.current) await translate({ kind: 'audio', ...data }, epoch);
-    } catch {
-      if (epoch === session.current)
-        setNotice('Voice reply unavailable. Check your Gemini connection or type your reply.');
+      if (epoch === session.current) created = await translate({ kind: 'audio', ...data }, epoch);
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? err.message : '';
+      console.warn('[useLiveBridge] finishRecording failed:', detail);
+      if (epoch === session.current) {
+        setNotice(
+          detail && detail.length <= 90
+            ? detail
+            : 'Voice reply unavailable. Check your Gemini connection or type your reply.',
+        );
+      }
     } finally {
       if (epoch === session.current) {
         micLock.current = false;
         setMic('idle');
+        if (created) {
+          onReplyReady?.();
+          openPartner(created, false);
+        }
       }
     }
   }
@@ -176,11 +230,17 @@ export function useLiveBridge(active: boolean, live: boolean) {
         setSeconds(elapsed);
         if (elapsed === 10) void finishRecording();
       }, 100);
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? err.message : '';
+      console.warn('[useLiveBridge] toggleMic failed:', detail);
       if (epoch === session.current) {
         micLock.current = false;
         setMic('idle');
-        setNotice('Microphone unavailable. Check permission or type your reply.');
+        setNotice(
+          detail && detail.length <= 90
+            ? detail
+            : 'Microphone unavailable (another app may hold mic). Check permission or type.',
+        );
       }
     }
   }
@@ -196,12 +256,22 @@ export function useLiveBridge(active: boolean, live: boolean) {
     voiceTurn.current++;
     void replayAudioUri(uri).catch(() => setNotice('Audio playback unavailable.'));
   }
+  const latestSignedMessage = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const item = messages[i];
+      if (item.sender === 'deaf_sign') return item;
+    }
+    return null;
+  }, [messages]);
+
   return {
     messages,
+    latestSignedMessage,
     draft,
     setDraft,
     sendText,
     sendSigned,
+    previewSignedSentence,
     mic,
     seconds,
     toggleMic,

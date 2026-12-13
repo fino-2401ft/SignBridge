@@ -40,17 +40,17 @@ const BLOCKED_LEGACY_VIDEO_IDS = new Set([
 
 // ── 50 Unique ISLR-250 Supported ASL Signs (Units 1–5) ───────────────────────
 const ISLR_SIGNS = [
-  // Unit 1: Everyday Essentials (10/10 verified PASS reference videos)
+  // Unit 1: Everyday Essentials (ordered highest-reliability camera signs first)
   { id: 'hello',     title: 'Hello',     category: 'Greetings', difficulty: 'Easy',   emoji: '👋', description: 'Open flat hand starts at the forehead and moves outward like a friendly salute.' },
-  { id: 'please',    title: 'Please',    category: 'Greetings', difficulty: 'Easy',   emoji: '🙏', description: 'Flat palm rubs smoothly in a circle over the center of the chest.' },
-  { id: 'thankyou',  title: 'Thank You', category: 'Greetings', difficulty: 'Easy',   emoji: '🤲', description: 'Flat fingertips touch the chin then move forward toward the listener.' },
-  { id: 'yes',       title: 'Yes',       category: 'Greetings', difficulty: 'Easy',   emoji: '✅', description: 'Closed S-fist nods up and down at the wrist.' },
-  { id: 'no',        title: 'No',        category: 'Greetings', difficulty: 'Easy',   emoji: '❌', description: 'Index and middle fingers snap closed onto the thumb twice.' },
-  { id: 'drink',     title: 'Drink',     category: 'Daily',     difficulty: 'Easy',   emoji: '🥤', description: 'C-shaped hand tilts upward toward the mouth as if drinking from a cup.' },
   { id: 'water',     title: 'Water',     category: 'Daily',     difficulty: 'Easy',   emoji: '💧', description: 'W-handshape index finger taps the side of the chin twice.' },
+  { id: 'drink',     title: 'Drink',     category: 'Daily',     difficulty: 'Easy',   emoji: '🥤', description: 'C-shaped hand tilts upward toward the mouth as if drinking from a cup.' },
   { id: 'sleep',     title: 'Sleep',     category: 'Daily',     difficulty: 'Easy',   emoji: '😴', description: 'Open 5-hand moves down across the face while closing fingers into a flat O.' },
   { id: 'home',      title: 'Home',      category: 'Daily',     difficulty: 'Easy',   emoji: '🏠', description: 'Flat O-fingertips touch near the mouth corner, then touch the upper cheek.' },
   { id: 'like',      title: 'Like',      category: 'Basics',    difficulty: 'Easy',   emoji: '👍', description: 'Middle finger and thumb start open on chest and pinch together pulling forward.' },
+  { id: 'please',    title: 'Please',    category: 'Greetings', difficulty: 'Easy',   emoji: '🙏', description: 'Flat palm rubs smoothly in a circle over the center of the chest.' },
+  { id: 'yes',       title: 'Yes',       category: 'Greetings', difficulty: 'Easy',   emoji: '✅', description: 'Closed S-fist nods up and down at the wrist.' },
+  { id: 'no',        title: 'No',        category: 'Greetings', difficulty: 'Easy',   emoji: '❌', description: 'Index and middle fingers snap closed onto the thumb twice.' },
+  { id: 'thankyou',  title: 'Thank You', category: 'Greetings', difficulty: 'Easy',   emoji: '🤲', description: 'Flat fingertips touch the chin then move forward toward the listener.' },
 
   // Unit 2: Colors, Time & Daily Actions (top 4 verified PASS + 6 next ISLR words)
   { id: 'red',       title: 'Red',       category: 'Colors',    difficulty: 'Easy',   emoji: '🔴', description: 'Index finger brushes downward gently from the lower lip twice.' },
@@ -144,7 +144,7 @@ const ALL_SIGNS = [...ISLR_SIGNS, ...VIDEO_ONLY_SIGNS];
 const LEARNING_PATHS = [
   { id: 'intro',      title: 'Introduction to ASL',             description: 'Understand ASL structure, visual grammar, and Deaf culture basics', icon: '✨', order: 1, totalXP: 90,  lessonCount: 3  },
   // 5 Progressive AI-Camera-Ready Units (50 unique words, 100% inside 250 ISLR labels)
-  { id: 'vocab_1',    title: 'Unit 1 · Everyday Essentials',    description: 'hello, please, thank you, yes, no, drink, water, sleep, home, like', icon: 'star-outline', order: 2, totalXP: 300, lessonCount: 10 },
+  { id: 'vocab_1',    title: 'Unit 1 · Everyday Essentials',    description: 'hello, water, drink, sleep, home, like, please, yes, no, thank you', icon: 'star-outline', order: 2, totalXP: 300, lessonCount: 10 },
   { id: 'vocab_2',    title: 'Unit 2 · Colors, Time & Actions', description: 'red, blue, green, morning, go, book, read, wake, night, tomorrow', icon: 'star-outline', order: 3, totalXP: 300, lessonCount: 10 },
   { id: 'vocab_3',    title: 'Unit 3 · Family & Feelings',      description: 'mom, dad, brother, child, happy, sad, fine, look, give, who', icon: 'star-outline', order: 4, totalXP: 300, lessonCount: 10 },
   { id: 'vocab_4',    title: 'Unit 4 · Verbs, Clothes & Places',description: 'food, have, can, find, open, where, shirt, shoe, store, room', icon: 'star-outline', order: 5, totalXP: 300, lessonCount: 10 },
@@ -158,7 +158,7 @@ const LEARNING_PATHS = [
 // ── Lesson mapping ─────────────────────────────────────────────────────────────
 const PATH_LESSONS = {
   intro:      ['hello', 'like', 'yes'],
-  vocab_1:    ['hello', 'please', 'thankyou', 'yes', 'no', 'drink', 'water', 'sleep', 'home', 'like'],
+  vocab_1:    ['hello', 'water', 'drink', 'sleep', 'home', 'like', 'please', 'yes', 'no', 'thankyou'],
   vocab_2:    ['red', 'blue', 'green', 'morning', 'go', 'book', 'read', 'wake', 'night', 'tomorrow'],
   vocab_3:    ['mom', 'dad', 'brother', 'child', 'happy', 'sad', 'fine', 'look', 'give', 'who'],
   vocab_4:    ['food', 'have', 'can', 'find', 'open', 'where', 'shirt', 'shoe', 'store', 'room'],

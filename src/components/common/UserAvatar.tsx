@@ -18,6 +18,15 @@ export function isValidHttpImageUri(uri?: string | null): uri is string {
   return Boolean(uri && /^https?:\/\//i.test(uri.trim()));
 }
 
+export function isValidAvatarImageUri(uri?: string | null): uri is string {
+  if (!uri) return false;
+  const trimmed = uri.trim();
+  return (
+    /^https?:\/\//i.test(trimmed) ||
+    /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmed)
+  );
+}
+
 export function getPresetAvatarSource(uri?: string | null): ImageSourcePropType | null {
   if (!uri) return null;
   const match = PRESET_AVATARS.find((p) => p.key === uri.trim());
@@ -56,9 +65,9 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const secondaryPreset = getPresetAvatarSource(fallbackPhotoURL);
   const resolvedPreset = primaryPreset ?? secondaryPreset;
 
-  const resolvedHttpUri = isValidHttpImageUri(photoURL)
+  const resolvedHttpUri = isValidAvatarImageUri(photoURL)
     ? photoURL.trim()
-    : isValidHttpImageUri(fallbackPhotoURL)
+    : isValidAvatarImageUri(fallbackPhotoURL)
       ? fallbackPhotoURL.trim()
       : null;
 

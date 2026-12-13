@@ -19,45 +19,28 @@ import * as Animatable from 'react-native-animatable';
 
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
 import { Sign } from '../types/data.types';
-import { useSignsList, useSignSearch, useCategories } from '../hooks/useDictionary';
+import { useSignsList } from '../hooks/useDictionary';
 import VideoModal from '../components/ui/VideoModal';
 import { parseSentenceToASLGloss } from '../utils/aslGrammarParser';
 import SentencePlayerModal from '../components/ui/SentencePlayerModal';
 import { resolveSignThumbnail } from '../utils/signThumbMap';
-import { AI_SUPPORTED_SIGN_IDS } from '../data/aslCurriculum';
+import { getVideoAsset } from '../utils/videoMap';
+import { hasAvatarSign, hasStudioAvatarSign } from '../data/avatarMotionCatalog';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   'All': 'sparkles-outline',
+  'AI Avatar': 'body-outline',
+  'Alphabet': 'text-outline',
   'Greetings': 'hand-left-outline',
   'Basics': 'chatbubble-outline',
   'Daily': 'sunny-outline',
   'Family': 'people-outline',
   'Numbers': 'grid-outline',
   'Colors': 'color-palette-outline',
-};
-
-const GET_LETTER_GRADIENT = (char: string): [string, string] => {
-  const code = ((char[0] || 'A').charCodeAt(0)) % 5;
-  switch (code) {
-    case 0: return ['#E0F2FE', '#BAE6FD']; // Light Blue
-    case 1: return ['#E0F7FA', '#B2EBF2']; // Cyan
-    case 2: return ['#EEF2FF', '#E0E7FF']; // Indigo
-    case 3: return ['#ECFDF5', '#D1FAE5']; // Emerald
-    default: return ['#FDF2F8', '#FCE7F3']; // Pink / Rose
-  }
-};
-
-const GET_LETTER_COLOR = (char: string) => {
-  const code = ((char[0] || 'A').charCodeAt(0)) % 5;
-  switch (code) {
-    case 0: return '#0284C7';
-    case 1: return '#00838F';
-    case 2: return '#4F46E5';
-    case 3: return '#059669';
-    default: return '#DB2777';
-  }
+  'School': 'school-outline',
+  'Work': 'briefcase-outline',
 };
 
 export const DictionaryScreen = () => {
@@ -95,12 +78,26 @@ export const DictionaryScreen = () => {
     return [...new Set(list)].sort();
   }, [signs]);
 
-  // 3. Filter signs by selectedCategory and query client-side
+  // 3. Filter signs by selectedCategory and query client-side, prioritizing sharpest Video + 3D Avatar signs first
   const displayedSigns = useMemo(() => {
+    const getMediaTier = (sign: Sign): number => {
+      const hasLocalVideo = Boolean(getVideoAsset(sign.id));
+      const hasAnyVideo = hasLocalVideo || Boolean(sign.videoURL);
+      const hasStudio3d = hasStudioAvatarSign(sign.id) || hasStudioAvatarSign(sign.title);
+      const hasAny3d = hasAvatarSign(sign.id) || hasAvatarSign(sign.title);
+      if (hasLocalVideo && hasStudio3d) return 0;
+      if (hasLocalVideo && hasAny3d) return 1;
+      if (hasAnyVideo) return 2;
+      if (hasAny3d) return 3;
+      return 4;
+    };
+
     let filtered = [...signs];
 
-    // Filter by category
-    if (selectedCategory) {
+    // Filter by category or AI Avatar quick filter
+    if (selectedCategory === 'AI Avatar') {
+      filtered = filtered.filter((s) => hasAvatarSign(s.id) || hasAvatarSign(s.title));
+    } else if (selectedCategory) {
       filtered = filtered.filter(
         (s) => s.category.toLowerCase() === selectedCategory.toLowerCase()
       );
@@ -118,8 +115,12 @@ export const DictionaryScreen = () => {
       );
     }
 
-    // Sort alphabetically by title
-    return filtered.sort((a, b) => a.title.localeCompare(b.title));
+    // Sort by media quality (Local Video + 36kf Studio 3D first, no-video/no-3D last), then alphabetically
+    return filtered.sort((a, b) => {
+      const tierDiff = getMediaTier(a) - getMediaTier(b);
+      if (tierDiff !== 0) return tierDiff;
+      return a.title.localeCompare(b.title);
+    });
   }, [signs, selectedCategory, query]);
 
   const handleRefresh = useCallback(async () => {
@@ -137,10 +138,7 @@ export const DictionaryScreen = () => {
   const renderHeader = () => (
     <>
       {/* Page Header */}
-      <LinearGradient
-        colors={['rgba(45,199,255,0.12)', 'transparent']}
-        style={styles.pageHeader}
-      >
+      <View style={styles.pageHeader}>
         <View style={styles.titleBarRow}>
           {navigation.canGoBack() ? (
             <TouchableOpacity
@@ -148,13 +146,13 @@ export const DictionaryScreen = () => {
               onPress={() => navigation.goBack()}
               activeOpacity={0.75}
             >
-              <Ionicons name="arrow-back" size={20} color={COLORS.text} />
+              <Ionicons name="arrow-back" size={20} color="#0F172A" />
             </TouchableOpacity>
           ) : null}
           <View style={{ flex: 1 }}>
             <Text style={styles.pageTitle}>ASL Dictionary</Text>
             <Text style={styles.pageSubtitle}>
-              ASL signs for everyday communication
+              Explore ASL videos & interactive 3D avatars
             </Text>
           </View>
         </View>
@@ -163,19 +161,18 @@ export const DictionaryScreen = () => {
         <View
           style={[
             styles.searchBar,
-            { backgroundColor: 'rgba(255,255,255,0.92)' },
             isSearchFocused && styles.searchBarFocused
           ]}
         >
           <Ionicons
             name="search-outline"
             size={18}
-            color={isSearchFocused ? '#2DC7FF' : COLORS.textSecondary}
+            color={isSearchFocused ? '#0284C7' : '#64748B'}
           />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search dictionary..."
-            placeholderTextColor={COLORS.textSecondary}
+            placeholder="Search signs or phrases..."
+            placeholderTextColor="#64748B"
             value={query}
             onChangeText={setQuery}
             returnKeyType="search"
@@ -184,14 +181,14 @@ export const DictionaryScreen = () => {
           />
           {query.length > 0 && (
             <TouchableOpacity onPress={() => setQuery('')}>
-              <Ionicons name="close-circle" size={18} color={COLORS.textSecondary} />
+              <Ionicons name="close-circle" size={18} color="#64748B" />
             </TouchableOpacity>
           )}
         </View>
 
         {/* Sentence Visualizer Prompt Card */}
         {matchedPhraseData.matchedSigns.length >= 2 && (
-          <Animatable.View animation="bounceIn" duration={600} style={styles.phraseCardWrapper}>
+          <Animatable.View animation="fadeIn" duration={350} style={styles.phraseCardWrapper}>
             <TouchableOpacity
               style={styles.phraseCard}
               onPress={() => setSentenceModalVisible(true)}
@@ -199,25 +196,25 @@ export const DictionaryScreen = () => {
             >
               <View style={styles.phraseCardLeft}>
                 <View style={styles.phraseIconCircle}>
-                  <Ionicons name="film-outline" size={20} color={COLORS.primary} />
+                  <Ionicons name="film-outline" size={20} color="#0284C7" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.phraseCardTitle}>Play ASL Sentence Sequence</Text>
                   <Text style={styles.phraseCardSubtitle}>
-                    Gloss: {matchedPhraseData.parsedGloss.map(w => w.toUpperCase()).join(' → ')}
+                    Gloss: {matchedPhraseData.parsedGloss.map(w => w.toUpperCase()).join(' -> ')}
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.primary} style={{ marginLeft: 8 }} />
+              <Ionicons name="chevron-forward" size={18} color="#0284C7" style={{ marginLeft: 8 }} />
             </TouchableOpacity>
           </Animatable.View>
         )}
-      </LinearGradient>
+      </View>
 
       {/* Category Filter */}
       <FlatList
         horizontal
-        data={['All', ...categories]}
+        data={['All', 'AI Avatar', ...categories]}
         keyExtractor={item => item}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.categoryList}
@@ -231,7 +228,7 @@ export const DictionaryScreen = () => {
               <Ionicons
                 name={CATEGORY_ICONS[item] ?? 'bookmark-outline'}
                 size={14}
-                color={active ? '#FFF' : '#2DC7FF'}
+                color={active ? '#FFFFFF' : '#0284C7'}
               />
               <Text style={[styles.categoryLabel, active && styles.categoryLabelActive]}>
                 {item}
@@ -245,39 +242,66 @@ export const DictionaryScreen = () => {
 
   const renderSignCard = ({ item, index }: { item: Sign; index: number }) => {
     const thumbSource = resolveSignThumbnail(item.id, item.videoURL);
-    const aiReady = AI_SUPPORTED_SIGN_IDS.has(item.id.toLowerCase());
+    const hasVideo = Boolean(getVideoAsset(item.id) || item.videoURL);
+    const hasAvatar = hasAvatarSign(item.id) || hasAvatarSign(item.title);
     const diffColor = getDiffColor(item.difficulty);
+    const catIcon = CATEGORY_ICONS[item.category] ?? 'hand-left-outline';
+
+    let badgeLabel: string | null = null;
+    let badgeBg = '#0EA5E9';
+    let badgeIcon: keyof typeof Ionicons.glyphMap = 'body-outline';
+    if (hasVideo && hasAvatar) {
+      badgeLabel = 'Video + AI';
+      badgeBg = '#0284C7';
+      badgeIcon = 'sparkles';
+    } else if (hasAvatar) {
+      badgeLabel = 'Sign Avatar';
+      badgeBg = '#0EA5E9';
+      badgeIcon = 'body';
+    } else if (hasVideo) {
+      badgeLabel = 'Video';
+      badgeBg = '#334155';
+      badgeIcon = 'videocam';
+    }
 
     return (
-      <Animatable.View animation="fadeInUp" delay={Math.min(index, 8) * 35} useNativeDriver>
+      <Animatable.View animation="fadeInUp" delay={Math.min(index, 8) * 28} useNativeDriver>
         <TouchableOpacity
           style={[styles.card, { width: cardWidth }]}
           onPress={() => openModal(item)}
-          activeOpacity={0.8}
+          activeOpacity={0.82}
         >
-          <View style={[styles.thumbWrap, { height: cardWidth * 0.64 }]}>
+          <View style={[styles.thumbWrap, { height: cardWidth * 0.625 }]}>
             {thumbSource ? (
               <Image source={thumbSource} style={styles.thumb} resizeMode="cover" />
             ) : (
               <LinearGradient
-                colors={['#EFF6FF', '#E0F2FE']}
+                colors={['#F0F9FF', '#E0F2FE']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.thumbFallback}
               >
-                <Ionicons name="hand-left-outline" size={28} color="#0284C7" />
+                <View style={styles.thumbIconBadge}>
+                  <Ionicons name={catIcon} size={24} color="#0284C7" />
+                </View>
               </LinearGradient>
             )}
 
-            {aiReady ? (
-              <View style={styles.aiReadyTag}>
-                <Ionicons name="videocam" size={10} color="#FFFFFF" />
-                <Text style={styles.aiReadyText}>AI</Text>
+            <LinearGradient
+              colors={['transparent', 'rgba(15, 23, 42, 0.45)']}
+              style={styles.thumbScrim}
+              pointerEvents="none"
+            />
+
+            {badgeLabel ? (
+              <View style={[styles.capBadge, { backgroundColor: badgeBg }]}>
+                <Ionicons name={badgeIcon} size={10} color="#FFFFFF" />
+                <Text style={styles.capBadgeText}>{badgeLabel}</Text>
               </View>
             ) : null}
 
             <View style={styles.playPill}>
-              <Ionicons name="play" size={13} color="#FFFFFF" style={{ marginLeft: 1 }} />
+              <Ionicons name="play" size={12} color="#FFFFFF" style={{ marginLeft: 1 }} />
             </View>
           </View>
 
@@ -327,7 +351,7 @@ export const DictionaryScreen = () => {
   );
 
   return (
-    <LinearGradient colors={['#FFFFFF', '#FAFDFD', '#F4FBFC']} style={styles.container}>
+    <View style={styles.container}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <FlatList
           key={numColumns}
@@ -344,8 +368,8 @@ export const DictionaryScreen = () => {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              colors={[COLORS.primary]}
-              tintColor={COLORS.primary}
+              colors={['#0EA5E9']}
+              tintColor="#0EA5E9"
             />
           }
         />
@@ -363,7 +387,7 @@ export const DictionaryScreen = () => {
         originalPhrase={query}
         matchedSigns={matchedPhraseData.matchedSigns}
       />
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -379,13 +403,13 @@ function getDiffColor(d: string) {
 
 // ── Styles ─────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
   listContent: { paddingBottom: 32 },
   titleBarRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 4,
+    marginBottom: 10,
   },
   backBtn: {
     width: 38,
@@ -400,7 +424,7 @@ const styles = StyleSheet.create({
 
   // Header
   pageHeader: {
-    padding: SPACING.sm,
+    paddingHorizontal: SPACING.sm,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.xs,
     width: '100%',
@@ -409,72 +433,77 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     ...TYPOGRAPHY.headlineMedium,
-    color: COLORS.text,
-    marginBottom: 4,
+    color: '#0F172A',
+    fontWeight: '700',
+    marginBottom: 2,
   },
   pageSubtitle: {
     ...TYPOGRAPHY.bodySmall,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.sm,
+    color: '#64748B',
+    fontWeight: '500',
   },
 
   // Search
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.75)',
-    borderRadius: 100, // Make it a gorgeous pill shape
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 11,
     gap: 10,
-    borderWidth: 1.5,
-    borderColor: 'rgba(45,199,255,0.15)',
-    ...SHADOWS.soft,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   searchBarFocused: {
-    borderColor: '#2DC7FF',
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    shadowColor: '#2DC7FF',
+    borderColor: '#0EA5E9',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0EA5E9',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.14,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 2,
   },
   searchInput: {
     flex: 1,
     ...TYPOGRAPHY.bodyMedium,
-    color: COLORS.text,
+    color: '#0F172A',
     padding: 0,
   },
 
   // Category chips
   categoryList: {
     paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
+    paddingVertical: SPACING.xs + 2,
     gap: 8,
-    alignSelf: 'center',
+    marginBottom: 4,
   },
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: '#E2E8F0',
   },
   categoryChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#0EA5E9',
+    borderColor: '#0284C7',
   },
-  categoryEmoji: { fontSize: 14 },
   categoryLabel: {
     ...TYPOGRAPHY.labelMedium,
-    color: COLORS.textSecondary,
+    color: '#475569',
+    fontWeight: '600',
   },
-  categoryLabelActive: { color: '#FFF' },
+  categoryLabelActive: { color: '#FFFFFF', fontWeight: '700' },
 
   // Grid
   row: {
@@ -492,7 +521,7 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
   },
@@ -508,27 +537,48 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  thumbIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  thumbScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '45%',
+  },
   thumb: {
     width: '100%',
     height: '100%',
   },
-  aiReadyTag: {
+  capBadge: {
     position: 'absolute',
     top: 8,
     left: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
     borderRadius: 999,
-    backgroundColor: 'rgba(14, 165, 233, 0.92)',
   },
-  aiReadyText: {
-    fontSize: 9,
-    fontWeight: '800',
+  capBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   playPill: {
     position: 'absolute',
@@ -537,7 +587,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
@@ -571,12 +621,13 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...TYPOGRAPHY.labelLarge,
-    color: COLORS.text,
-    fontSize: 13,
+    color: '#0F172A',
+    fontWeight: '700',
+    fontSize: 14,
   },
   cardCategory: {
     ...TYPOGRAPHY.labelSmall,
-    color: COLORS.textSecondary,
+    color: '#64748B',
     marginTop: 1,
   },
 

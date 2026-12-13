@@ -8,6 +8,7 @@ interface ProgressStore {
   setStatus: (status: 'idle' | 'loading' | 'success' | 'error') => void;
   addCompletedLesson: (lessonId: string, xpReward: number, localDateKey?: string) => void;
   addCompletedPath: (pathId: string) => void;
+  addUnlockedPathLocal: (pathId: string, xpCost: number) => void;
   updateStreak: (streakDays: number, lastPracticeDate: string) => void;
   saveQuizScore: (lessonId: string, score: number) => void;
   recordPracticeSuccessLocal: (
@@ -67,6 +68,21 @@ export const useProgressStore = create<ProgressStore>((set) => ({
           ...state.progress,
           completedPaths: [...state.progress.completedPaths, pathId],
         }
+      };
+    }),
+
+  addUnlockedPathLocal: (pathId, xpCost) =>
+    set((state) => {
+      if (!state.progress) return state;
+      const prevUnlocked = state.progress.unlockedPaths || [];
+      if (prevUnlocked.includes(pathId)) return state;
+
+      return {
+        progress: {
+          ...state.progress,
+          unlockedPaths: [...prevUnlocked, pathId],
+          totalXP: Math.max(0, state.progress.totalXP - xpCost),
+        },
       };
     }),
 

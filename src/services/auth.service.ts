@@ -82,7 +82,12 @@ export const updateUserProfile = async (
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error("No user logged in");
 
-  await updateProfile(currentUser, { displayName, photoURL });
+  // Firebase Auth updateProfile rejects long base64 data URIs; persist full avatar URI in Firestore below.
+  const isDataUri = photoURL.trim().startsWith('data:');
+  await updateProfile(
+    currentUser,
+    isDataUri ? { displayName } : { displayName, photoURL },
+  );
 
   if (email && email.trim() !== currentUser.email) {
     try {

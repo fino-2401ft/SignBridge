@@ -10,6 +10,9 @@ export const ILLUSTRATIONS = {
 } as const;
 
 export const ROLEPLAY_THUMBNAILS: Record<string, ImageSourcePropType> = {
+  morning_cafe: ILLUSTRATIONS.roleplayCoffee,
+  visiting_home: ILLUSTRATIONS.roleplayHome,
+  color_preference: ILLUSTRATIONS.roleplayColors,
   coffee_shop_greeting: ILLUSTRATIONS.roleplayCoffee,
   friend_home_visit: ILLUSTRATIONS.roleplayHome,
   favorite_color_chat: ILLUSTRATIONS.roleplayColors,

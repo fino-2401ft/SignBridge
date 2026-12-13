@@ -1,4 +1,4 @@
-export type BridgePlaybackSpeed = 0.5 | 0.75 | 1.0;
+export type BridgePlaybackSpeed = 0.25 | 0.5 | 0.75 | 1.0;
 
 export interface NmmCue {
   eyebrows: 'neutral' | 'raised' | 'furrowed';

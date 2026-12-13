@@ -23,7 +23,7 @@ import { resolveSignThumbnail } from '../utils/signThumbMap';
 const { width } = Dimensions.get('window');
 
 const QUICK_ACTIONS = [
-  { id: '1', icon: 'book' as const, label: 'Dictionary', subtitle: 'Browse signs', color: '#0284C7', bg: '#E0F2FE', screen: 'Dictionary' },
+  { id: '1', icon: 'albums' as const, label: 'Creator Studio', subtitle: 'Build decks', color: '#0284C7', bg: '#E0F2FE', screen: 'CreatorStudio' },
   { id: '2', icon: 'videocam' as const, label: 'AI Practice', subtitle: 'Camera coach', color: '#0EA5E9', bg: '#E0F7FF', screen: 'Practice' },
   { id: '3', icon: 'chatbubbles' as const, label: 'Roleplay', subtitle: 'Real dialogs', color: '#059669', bg: '#ECFDF5', screen: 'RoleplayHub' },
   { id: '4', icon: 'scan' as const, label: 'Translate', subtitle: 'Sign to text', color: '#6366F1', bg: '#EEF2FF', screen: 'Translate' },
@@ -218,6 +218,65 @@ export default function HomeScreen({ navigation }: any) {
             </View>
           </Animatable.View>
 
+          {/* Featured ASL Dictionary Card */}
+          <Animatable.View animation="fadeInUp" delay={200} style={styles.feedBlock}>
+            <TouchableOpacity
+              activeOpacity={0.86}
+              onPress={() => navigation.navigate('Dictionary')}
+              style={styles.dictCardWrap}
+            >
+              <LinearGradient
+                colors={['#FFFFFF', '#F0F9FF']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.dictFeaturedCard}
+              >
+                <View style={styles.dictTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.dictEyebrow}>
+                      <Ionicons name="book-outline" size={12} color="#0284C7" />
+                      <Text style={styles.dictEyebrowText}>VISUAL ASL LIBRARY</Text>
+                    </View>
+                    <Text style={styles.dictTitle}>ASL Dictionary</Text>
+                    <Text style={styles.dictSubtitle}>
+                      Explore real human sign videos and interactive 3D avatars
+                    </Text>
+                  </View>
+
+                  <View style={styles.dictThumbStack}>
+                    {(['hello', 'morning', 'thankyou'] as const).map((id, idx) => {
+                      const src = resolveSignThumbnail(id);
+                      if (!src) return null;
+                      return (
+                        <Image
+                          key={id}
+                          source={src}
+                          style={[
+                            styles.dictStackThumb,
+                            idx > 0 && { marginLeft: -18 },
+                            { zIndex: 3 - idx },
+                          ]}
+                          resizeMode="cover"
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.dictSearchBarCta}>
+                  <Ionicons name="search-outline" size={17} color="#0284C7" />
+                  <Text style={styles.dictSearchPlaceholder}>
+                    Search any sign or phrase...
+                  </Text>
+                  <View style={styles.dictBrowsePill}>
+                    <Text style={styles.dictBrowseText}>Browse</Text>
+                    <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+                  </View>
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+          </Animatable.View>
+
           {/* Quick Actions (Compact Horizontal Cards) */}
           <Animatable.View animation="fadeInUp" delay={250}>
             <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -329,39 +388,61 @@ export default function HomeScreen({ navigation }: any) {
             );
           })()}
 
-          {/* Featured Interactive Roleplay Spotlight */}
+          {/* Featured Interactive Roleplay Card */}
           <Animatable.View animation="fadeInUp" delay={480} style={styles.feedBlock}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Featured Dialogue</Text>
+              <Text style={styles.sectionTitle}>Interactive Roleplay</Text>
               <TouchableOpacity onPress={() => navigation.navigate('RoleplayHub')}>
                 <Text style={styles.seeAll}>All Scenarios</Text>
               </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              style={styles.spotlightCard}
-              activeOpacity={0.86}
-              onPress={() =>
-                navigation.navigate('RoleplaySession', { scenarioId: 'coffee_shop_greeting' })
-              }
-            >
-              <Image
-                source={ILLUSTRATIONS.roleplayCoffee}
-                style={styles.spotlightThumb}
-                resizeMode="cover"
-              />
-              <View style={{ flex: 1 }}>
-                <View style={styles.spotlightTag}>
-                  <Text style={styles.spotlightTagText}>Roleplay · +25 XP</Text>
+            <View style={styles.roleplayFeaturedCard}>
+              <View style={styles.roleplayFeaturedTop}>
+                <Image
+                  source={ILLUSTRATIONS.roleplayCoffee}
+                  style={styles.roleplayFeaturedThumb}
+                  resizeMode="cover"
+                />
+                <View style={{ flex: 1 }}>
+                  <View style={styles.roleplayEyebrow}>
+                    <Ionicons name="chatbubbles-outline" size={12} color="#0284C7" />
+                    <Text style={styles.roleplayEyebrowText}>REAL-WORLD DIALOGUE</Text>
+                  </View>
+                  <Text style={styles.roleplayFeaturedTitle}>
+                    Practice Real-World Conversations
+                  </Text>
+                  <Text style={styles.roleplayFeaturedSub} numberOfLines={3}>
+                    Reply turn-by-turn with offline AI Camera or Gloss Builder, guided by AI Gloss Tutor.
+                  </Text>
                 </View>
-                <Text style={styles.spotlightTitle}>Morning Coffee Shop</Text>
-                <Text style={styles.spotlightSub} numberOfLines={2}>
-                  Greet the barista, politely request water, and practice natural ASL turns.
-                </Text>
               </View>
-              <View style={styles.spotlightArrow}>
-                <Ionicons name="arrow-forward" size={16} color="#0284C7" />
+
+              <View style={styles.roleplayMetaRow}>
+                <View style={styles.roleplayMetaPill}>
+                  <Ionicons name="albums-outline" size={12} color="#475569" />
+                  <Text style={styles.roleplayMetaText}>3 Scenarios</Text>
+                </View>
+                <View style={styles.roleplayMetaPill}>
+                  <Ionicons name="hardware-chip-outline" size={12} color="#0284C7" />
+                  <Text style={[styles.roleplayMetaText, { color: '#0284C7' }]}>
+                    AI Camera & Tutor
+                  </Text>
+                </View>
+                <View style={[styles.roleplayMetaPill, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
+                  <Ionicons name="sparkles-outline" size={12} color="#059669" />
+                  <Text style={[styles.roleplayMetaText, { color: '#047857' }]}>+25 XP</Text>
+                </View>
               </View>
-            </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.roleplayCtaBtn}
+                activeOpacity={0.86}
+                onPress={() => navigation.navigate('RoleplayHub')}
+              >
+                <Text style={styles.roleplayCtaText}>Start Roleplay</Text>
+                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
           </Animatable.View>
 
           {/* Creator Studio Promo + ASL Grammar Bite */}
@@ -809,54 +890,91 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  spotlightCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  roleplayFeaturedCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 12,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     ...SHADOWS.soft,
+    gap: 12,
   },
-  spotlightThumb: {
-    width: 72,
-    height: 72,
-    borderRadius: 14,
+  roleplayFeaturedTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  roleplayFeaturedThumb: {
+    width: 78,
+    height: 78,
+    borderRadius: 16,
     backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  spotlightTag: {
+  roleplayEyebrow: {
     alignSelf: 'flex-start',
-    backgroundColor: '#ECFDF5',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#E0F2FE',
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 999,
-    marginBottom: 4,
+    marginBottom: 5,
   },
-  spotlightTagText: {
+  roleplayEyebrowText: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#047857',
+    fontWeight: '800',
+    color: '#0284C7',
+    letterSpacing: 0.4,
   },
-  spotlightTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+  roleplayFeaturedTitle: {
+    fontSize: 16,
+    fontWeight: '800',
     color: '#0F172A',
+    lineHeight: 21,
   },
-  spotlightSub: {
+  roleplayFeaturedSub: {
     fontSize: 12,
     color: '#475569',
-    marginTop: 2,
-    lineHeight: 16,
+    marginTop: 3,
+    lineHeight: 17,
   },
-  spotlightArrow: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E0F2FE',
-    justifyContent: 'center',
+  roleplayMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  roleplayMetaPill: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  roleplayMetaText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  roleplayCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#0EA5E9',
+    borderRadius: 14,
+    paddingVertical: 12,
+  },
+  roleplayCtaText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   studioPromoCard: {
     flexDirection: 'row',
@@ -932,5 +1050,96 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: 'rgba(45, 199, 255, 0.15)',
+  },
+  dictCardWrap: {
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    ...SHADOWS.soft,
+  },
+  dictFeaturedCard: {
+    padding: 16,
+    gap: 14,
+  },
+  dictTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  dictEyebrow: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginBottom: 6,
+  },
+  dictEyebrowText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0284C7',
+    letterSpacing: 0.4,
+  },
+  dictTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  dictSubtitle: {
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 17,
+    marginTop: 3,
+  },
+  dictThumbStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 4,
+  },
+  dictStackThumb: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#E0F2FE',
+  },
+  dictSearchBarCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 6,
+  },
+  dictSearchPlaceholder: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  dictBrowsePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0284C7',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  dictBrowseText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

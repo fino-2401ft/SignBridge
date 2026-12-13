@@ -11,7 +11,7 @@ export const UNIT_GUIDES: Record<string, UnitGuide> = {
   vocab_1: {
     pathId: 'vocab_1',
     unitTitleVi: 'Unit 1 · Everyday Essentials',
-    goal: 'Master 10 verified AI-Ready everyday signs (Hello, Please, Thank You, Yes, No, Drink, Water, Sleep, Home, Like) using the 5 ASL parameters.',
+    goal: 'Master 10 verified AI-Ready everyday signs (Hello, Water, Drink, Sleep, Home, Like, Please, Yes, No, Thank You) using the 5 ASL parameters.',
     slides: [
       {
         title: 'The 5 Parameters of Every ASL Sign',

@@ -72,6 +72,8 @@ export function getSignThumbAsset(id: string): ImageSourcePropType | null {
       return require('../../assets/sign_thumbs/baby.jpg');
     case 'blue':
       return require('../../assets/sign_thumbs/blue.jpg');
+    case 'bye':
+      return require('../../assets/sign_thumbs/bye.jpg');
     case 'drink':
       return require('../../assets/sign_thumbs/drink.jpg');
     case 'eat':
@@ -80,8 +82,14 @@ export function getSignThumbAsset(id: string): ImageSourcePropType | null {
       return require('../../assets/sign_thumbs/father.jpg');
     case 'five':
       return require('../../assets/sign_thumbs/five.jpg');
+    case 'food':
+      return require('../../assets/sign_thumbs/food.jpg');
     case 'friend':
       return require('../../assets/sign_thumbs/friend.jpg');
+    case 'give':
+      return require('../../assets/sign_thumbs/give.jpg');
+    case 'go':
+      return require('../../assets/sign_thumbs/go.jpg');
     case 'goodbye':
       return require('../../assets/sign_thumbs/goodbye.jpg');
     case 'green':
@@ -92,12 +100,20 @@ export function getSignThumbAsset(id: string): ImageSourcePropType | null {
       return require('../../assets/sign_thumbs/help.jpg');
     case 'home':
       return require('../../assets/sign_thumbs/home.jpg');
+    case 'hot':
+      return require('../../assets/sign_thumbs/hot.jpg');
+    case 'hungry':
+      return require('../../assets/sign_thumbs/hungry.jpg');
     case 'like':
       return require('../../assets/sign_thumbs/like.jpg');
+    case 'morning':
+      return require('../../assets/sign_thumbs/morning.jpg');
     case 'mother':
       return require('../../assets/sign_thumbs/mother.jpg');
     case 'need':
       return require('../../assets/sign_thumbs/need.jpg');
+    case 'night':
+      return require('../../assets/sign_thumbs/night.jpg');
     case 'no':
       return require('../../assets/sign_thumbs/no.jpg');
     case 'one':
@@ -118,12 +134,18 @@ export function getSignThumbAsset(id: string): ImageSourcePropType | null {
       return require('../../assets/sign_thumbs/thankyou.jpg');
     case 'three':
       return require('../../assets/sign_thumbs/three.jpg');
+    case 'tomorrow':
+      return require('../../assets/sign_thumbs/tomorrow.jpg');
     case 'two':
       return require('../../assets/sign_thumbs/two.jpg');
     case 'understand':
       return require('../../assets/sign_thumbs/understand.jpg');
+    case 'wait':
+      return require('../../assets/sign_thumbs/wait.jpg');
     case 'want':
       return require('../../assets/sign_thumbs/want.jpg');
+    case 'water':
+      return require('../../assets/sign_thumbs/water.jpg');
     case 'work':
       return require('../../assets/sign_thumbs/work.jpg');
     case 'yes':

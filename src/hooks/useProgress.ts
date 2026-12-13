@@ -28,7 +28,7 @@ export const useProgress = () => {
   const {
     progress, status,
     setProgress, setStatus,
-    addCompletedLesson, addCompletedPath,
+    addCompletedLesson, addCompletedPath, addUnlockedPathLocal,
     updateStreak, saveQuizScore,
     recordPracticeSuccessLocal, recordRoleplaySuccessLocal,
   } = useProgressStore();
@@ -183,6 +183,23 @@ export const useProgress = () => {
     }
   };
 
+  const unlockPathWithXP = async (pathId: string, xpCost: number): Promise<boolean> => {
+    if (!user) return false;
+    const current = useProgressStore.getState().progress;
+    if (!current || current.totalXP < xpCost) return false;
+    if (current.unlockedPaths?.includes(pathId)) return true;
+
+    try {
+      const todayKey = getLocalDateString();
+      await learningService.unlockPathWithXP(user.uid, pathId, xpCost, todayKey);
+      addUnlockedPathLocal(pathId, xpCost);
+      return true;
+    } catch (err) {
+      console.error('Failed to unlock path with XP:', err);
+      return false;
+    }
+  };
+
   return {
     progress,
     status,
@@ -192,5 +209,6 @@ export const useProgress = () => {
     recordQuizScore,
     recordPracticeSuccess,
     recordRoleplayCompletion,
+    unlockPathWithXP,
   };
 };

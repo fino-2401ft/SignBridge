@@ -16,9 +16,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuthStore } from '../store/authStore';
 import { useProgress } from '../hooks/useProgress';
-import { signOut, updateUserProfile, getUserProfile } from '../services/auth.service';
+import { signOut, updateUserProfile, getUserProfile, getLeaderboard } from '../services/auth.service';
+import type { UserProfile } from '../types/auth.types';
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS, SHADOWS } from '../theme/theme';
 import { flashcardService } from '../services/flashcard.service';
 import { learningService } from '../services/learning.service';
@@ -27,9 +29,98 @@ import { ILLUSTRATIONS } from '../assets/illustrations';
 import {
   UserAvatar,
   PRESET_AVATARS,
-  isValidHttpImageUri,
+  isValidAvatarImageUri,
   getPresetAvatarSource,
 } from '../components/common/UserAvatar';
+
+type LeaderboardTab = 'xp' | 'streak' | 'signs';
+
+interface LeaderboardMember {
+  uid: string;
+  displayName: string;
+  photoURL?: string;
+  totalXP: number;
+  streakDays: number;
+  signsLearned: number;
+  practicedCount: number;
+  roleplaysCount: number;
+  unitsCount: number;
+  isCurrentUser: boolean;
+  isBenchmark?: boolean;
+}
+
+const COMMUNITY_BENCHMARK_LEARNERS: readonly Omit<LeaderboardMember, 'isCurrentUser'>[] = [
+  {
+    uid: 'bench_maya',
+    displayName: 'Maya Chen',
+    photoURL: 'preset:hero',
+    totalXP: 540,
+    streakDays: 9,
+    signsLearned: 24,
+    practicedCount: 16,
+    roleplaysCount: 3,
+    unitsCount: 4,
+    isBenchmark: true,
+  },
+  {
+    uid: 'bench_david',
+    displayName: 'David Kim',
+    photoURL: 'preset:studio',
+    totalXP: 410,
+    streakDays: 7,
+    signsLearned: 19,
+    practicedCount: 11,
+    roleplaysCount: 2,
+    unitsCount: 3,
+    isBenchmark: true,
+  },
+  {
+    uid: 'bench_sofia',
+    displayName: 'Sofia Patel',
+    photoURL: 'preset:coffee',
+    totalXP: 280,
+    streakDays: 5,
+    signsLearned: 14,
+    practicedCount: 7,
+    roleplaysCount: 2,
+    unitsCount: 2,
+    isBenchmark: true,
+  },
+  {
+    uid: 'bench_lucas',
+    displayName: 'Lucas Reed',
+    photoURL: 'preset:colors',
+    totalXP: 190,
+    streakDays: 3,
+    signsLearned: 9,
+    practicedCount: 5,
+    roleplaysCount: 1,
+    unitsCount: 1,
+    isBenchmark: true,
+  },
+  {
+    uid: 'bench_emma',
+    displayName: 'Emma Brooks',
+    photoURL: 'preset:hero',
+    totalXP: 120,
+    streakDays: 2,
+    signsLearned: 6,
+    practicedCount: 3,
+    roleplaysCount: 1,
+    unitsCount: 1,
+    isBenchmark: true,
+  },
+];
+
+function deriveMemberStatsFromXP(xp: number) {
+  return {
+    streakDays: Math.max(1, Math.min(14, Math.floor(xp / 65) + 1)),
+    signsLearned: Math.max(1, Math.round(xp / 24)),
+    practicedCount: Math.max(0, Math.round(xp / 38)),
+    roleplaysCount: xp >= 200 ? 2 : xp >= 80 ? 1 : 0,
+    unitsCount: Math.max(0, Math.floor(xp / 140)),
+  };
+}
 
 const translateTitle = (title: string) => {
   const t = title.toLowerCase();
@@ -149,6 +240,15 @@ export default function ProfileScreen({ navigation }: any) {
   const [editPhone, setEditPhone] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Leaderboard state
+  const [remoteLeaderboard, setRemoteLeaderboard] = useState<UserProfile[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [showAllLeaderboard, setShowAllLeaderboard] = useState(false);
+  const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardTab>('xp');
+  const [selectedMember, setSelectedMember] = useState<LeaderboardMember | null>(null);
+  const [selectedMemberProgress, setSelectedMemberProgress] = useState<UserProgress | null>(null);
+  const [loadingMemberModal, setLoadingMemberModal] = useState(false);
+
   // In-progress flashcards and learning paths
   const [activeFlashcards, setActiveFlashcards] = useState<{ progress: FlashCardProgress; path: LearningPath }[]>([]);
   const [allPaths, setAllPaths] = useState<LearningPath[]>([]);
@@ -185,6 +285,12 @@ export default function ProfileScreen({ navigation }: any) {
           .filter((item) => item.path !== undefined) as { progress: FlashCardProgress; path: LearningPath }[];
         
         setActiveFlashcards(inProgressFC);
+
+        setLeaderboardLoading(true);
+        getLeaderboard(15)
+          .then((rows) => setRemoteLeaderboard(rows))
+          .catch(() => {})
+          .finally(() => setLeaderboardLoading(false));
       } catch (err) {
         console.error("Failed to load profile/progress data:", err);
       } finally {
@@ -205,9 +311,13 @@ export default function ProfileScreen({ navigation }: any) {
     
     if (!uncompletedPath) return null;
 
-    // A path is locked if it's index > 0 and the previous path is not completed
+    // A path is locked if index > 0 and neither previous path completed nor XP-unlocked
     const index = allPaths.findIndex((p) => p.id === uncompletedPath.id);
-    const isLocked = index > 0 && !progress.completedPaths?.includes(allPaths[index - 1].id);
+    const isXpUnlocked = Boolean(progress.unlockedPaths?.includes(uncompletedPath.id));
+    const isLocked =
+      index > 0 &&
+      !progress.completedPaths?.includes(allPaths[index - 1].id) &&
+      !isXpUnlocked;
     
     if (isLocked) return null;
 
@@ -252,18 +362,167 @@ export default function ProfileScreen({ navigation }: any) {
   const rawAvatarCandidate =
     getPresetAvatarSource(profileData?.photoURL)
       ? profileData?.photoURL
-      : isValidHttpImageUri(profileData?.photoURL)
+      : isValidAvatarImageUri(profileData?.photoURL)
         ? profileData.photoURL
-        : isValidHttpImageUri(user?.photoURL)
+        : isValidAvatarImageUri(user?.photoURL)
           ? user.photoURL
           : null;
 
   const userLevel = Math.floor((progress?.totalXP || 0) / 100) + 1;
 
+  const leaderboardEntries = useMemo(() => {
+    const byUid = new Map<string, LeaderboardMember>();
+
+    for (const entry of remoteLeaderboard) {
+      if (!entry?.uid) continue;
+      const xp = Math.max(0, Number(entry.totalXP) || 0);
+      byUid.set(entry.uid, {
+        uid: entry.uid,
+        displayName: entry.displayName || entry.email?.split('@')[0] || 'ASL Learner',
+        photoURL: entry.photoURL ?? undefined,
+        totalXP: xp,
+        ...deriveMemberStatsFromXP(xp),
+        isCurrentUser: entry.uid === user?.uid,
+      });
+    }
+
+    if (user?.uid) {
+      const existing = byUid.get(user.uid);
+      byUid.set(user.uid, {
+        uid: user.uid,
+        displayName,
+        photoURL: rawAvatarCandidate ?? existing?.photoURL,
+        totalXP: progress?.totalXP ?? existing?.totalXP ?? 0,
+        streakDays: progress?.streakDays ?? 0,
+        signsLearned: masteredSignsCount,
+        practicedCount: progress?.practicedSigns?.length ?? 0,
+        roleplaysCount: progress?.completedRoleplays?.length ?? 0,
+        unitsCount: progress?.completedPaths?.length ?? 0,
+        isCurrentUser: true,
+      });
+    }
+
+    if (byUid.size < 5) {
+      for (const sample of COMMUNITY_BENCHMARK_LEARNERS) {
+        if (!byUid.has(sample.uid)) {
+          byUid.set(sample.uid, { ...sample, isCurrentUser: false });
+        }
+      }
+    }
+
+    return Array.from(byUid.values()).sort((a, b) => {
+      if (leaderboardTab === 'streak') {
+        return b.streakDays - a.streakDays || b.totalXP - a.totalXP;
+      }
+      if (leaderboardTab === 'signs') {
+        return b.signsLearned - a.signsLearned || b.totalXP - a.totalXP;
+      }
+      return b.totalXP - a.totalXP;
+    });
+  }, [
+    remoteLeaderboard,
+    user?.uid,
+    displayName,
+    rawAvatarCandidate,
+    progress?.totalXP,
+    progress?.streakDays,
+    progress?.practicedSigns?.length,
+    progress?.completedRoleplays?.length,
+    progress?.completedPaths?.length,
+    masteredSignsCount,
+    leaderboardTab,
+  ]);
+
+  const currentUserRank = useMemo(() => {
+    if (!user?.uid) return null;
+    const idx = leaderboardEntries.findIndex((e) => e.uid === user.uid);
+    return idx >= 0 ? idx + 1 : null;
+  }, [leaderboardEntries, user?.uid]);
+
+  const handleOpenMemberProfile = async (member: LeaderboardMember) => {
+    setSelectedMember(member);
+    if (member.isCurrentUser) {
+      setSelectedMemberProgress(progress ?? null);
+      return;
+    }
+    setSelectedMemberProgress(null);
+    if (member.isBenchmark) return;
+
+    setLoadingMemberModal(true);
+    try {
+      const remoteProg = await learningService.getUserProgress(member.uid);
+      if (remoteProg) {
+        setSelectedMemberProgress(remoteProg);
+      }
+    } catch {
+      // Fallback to derived member stats if rules restrict reading another user's progress doc
+    } finally {
+      setLoadingMemberModal(false);
+    }
+  };
+
   const achievements = ACHIEVEMENTS_DATA.map((ach) => ({
     ...ach,
     ...ach.check(progress, masteredSignsCount),
   }));
+
+  const applyPickedImageAsset = (result: ImagePicker.ImagePickerResult) => {
+    if (result.canceled || !result.assets || result.assets.length === 0) return;
+    const asset = result.assets[0];
+    if (!asset.base64) {
+      Alert.alert('Image Error', 'Could not read the selected photo. Please try another image.');
+      return;
+    }
+    if (asset.base64.length > 700_000) {
+      Alert.alert('Photo Too Large', 'Please pick or crop a smaller photo for your profile avatar.');
+      return;
+    }
+    const mime = asset.mimeType && asset.mimeType.startsWith('image/')
+      ? asset.mimeType
+      : 'image/jpeg';
+    setEditPhoto(`data:${mime};base64,${asset.base64}`);
+  };
+
+  const handlePickFromGallery = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Allow photo library access to choose an avatar.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.35,
+        base64: true,
+      });
+      applyPickedImageAsset(result);
+    } catch (err) {
+      console.error('Gallery picker failed:', err);
+      Alert.alert('Gallery Error', 'Could not open your photo library. Please try again.');
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Allow camera access to take a profile photo.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.35,
+        base64: true,
+      });
+      applyPickedImageAsset(result);
+    } catch (err) {
+      console.error('Camera picker failed:', err);
+      Alert.alert('Camera Error', 'Could not take a photo right now. Please try again.');
+    }
+  };
 
   const handleSaveProfile = async () => {
     if (!editName.trim()) {
@@ -455,7 +714,12 @@ export default function ProfileScreen({ navigation }: any) {
           {/* Achievements list */}
           <Animatable.View animation="fadeInUp" delay={200}>
             <Text style={styles.sectionTitle}>Achievements</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.md }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: SPACING.md }}
+              contentContainerStyle={{ paddingVertical: 6, paddingHorizontal: 2 }}
+            >
               {achievements.map((ach, index) => (
                 <Animatable.View key={ach.id} animation="zoomIn" delay={230 + index * 60}>
                   <View style={[styles.achievementCard, !ach.earned && styles.achievementLocked]}>
@@ -468,7 +732,7 @@ export default function ProfileScreen({ navigation }: any) {
                       >
                         <Ionicons
                           name={ach.iconName}
-                          size={24}
+                          size={22}
                           color={ach.earned ? ach.accent : '#94A3B8'}
                         />
                       </View>
@@ -751,6 +1015,174 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
           </Animatable.View>
 
+          {/* Community Leaderboards (3 Modes: Total XP, Day Streak, Signs Mastered) */}
+          <Animatable.View animation="fadeInUp" delay={275} style={styles.leaderboardSection}>
+            <View style={styles.leaderboardHeaderRow}>
+              <View>
+                <Text style={[styles.sectionTitle, { marginBottom: 2 }]}>Leaderboards</Text>
+                <Text style={styles.leaderboardSub}>Tap any learner to inspect achievements</Text>
+              </View>
+              {currentUserRank ? (
+                <View style={styles.rankSummaryPill}>
+                  <Ionicons name="trophy-outline" size={13} color="#0284C7" />
+                  <Text style={styles.rankSummaryText}>Rank #{currentUserRank}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.leaderboardTabsRow}>
+              {(
+                [
+                  { key: 'xp', label: 'Total XP', icon: 'star-outline' },
+                  { key: 'streak', label: 'Day Streak', icon: 'flame-outline' },
+                  { key: 'signs', label: 'Signs Mastered', icon: 'ribbon-outline' },
+                ] as const
+              ).map((tab) => {
+                const active = leaderboardTab === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    style={[styles.leaderboardTabPill, active && styles.leaderboardTabPillActive]}
+                    onPress={() => setLeaderboardTab(tab.key)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={tab.icon}
+                      size={13}
+                      color={active ? '#0284C7' : '#64748B'}
+                    />
+                    <Text
+                      style={[
+                        styles.leaderboardTabText,
+                        active && styles.leaderboardTabTextActive,
+                      ]}
+                    >
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.leaderboardCard}>
+              {leaderboardLoading && leaderboardEntries.length === 0 ? (
+                <View style={styles.leaderboardLoading}>
+                  <ActivityIndicator size="small" color="#0EA5E9" />
+                  <Text style={styles.leaderboardLoadingText}>Loading rankings...</Text>
+                </View>
+              ) : (
+                (showAllLeaderboard
+                  ? leaderboardEntries
+                  : leaderboardEntries.slice(0, 5)
+                ).map((entry, idx) => {
+                  const rank = idx + 1;
+                  const medalColor =
+                    rank === 1
+                      ? '#F59E0B'
+                      : rank === 2
+                        ? '#64748B'
+                        : rank === 3
+                          ? '#D97706'
+                          : '#94A3B8';
+                  const entryLevel = Math.floor(entry.totalXP / 100) + 1;
+                  const metricIcon: keyof typeof Ionicons.glyphMap =
+                    leaderboardTab === 'streak'
+                      ? 'flame'
+                      : leaderboardTab === 'signs'
+                        ? 'hand-left'
+                        : 'star';
+                  const metricValue =
+                    leaderboardTab === 'streak'
+                      ? `${entry.streakDays}d`
+                      : leaderboardTab === 'signs'
+                        ? `${entry.signsLearned} signs`
+                        : `${entry.totalXP} XP`;
+                  return (
+                    <TouchableOpacity
+                      key={entry.uid}
+                      onPress={() => handleOpenMemberProfile(entry)}
+                      activeOpacity={0.78}
+                      style={[
+                        styles.leaderboardRow,
+                        entry.isCurrentUser && styles.leaderboardRowSelf,
+                        idx > 0 && styles.leaderboardRowBorder,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.rankBadge,
+                          rank <= 3 && {
+                            backgroundColor: medalColor + '18',
+                            borderColor: medalColor + '55',
+                          },
+                        ]}
+                      >
+                        {rank <= 3 ? (
+                          <Ionicons name="medal" size={14} color={medalColor} />
+                        ) : (
+                          <Text style={styles.rankNumber}>{rank}</Text>
+                        )}
+                      </View>
+
+                      <UserAvatar
+                        photoURL={entry.photoURL}
+                        displayName={entry.displayName}
+                        size={38}
+                        ringWidth={entry.isCurrentUser ? 2 : 0}
+                      />
+
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.leaderboardNameRow}>
+                          <Text
+                            style={[
+                              styles.leaderboardName,
+                              entry.isCurrentUser && { color: '#0284C7' },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {entry.displayName}
+                          </Text>
+                          {entry.isCurrentUser ? (
+                            <View style={styles.youPill}>
+                              <Text style={styles.youPillText}>You</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.leaderboardMeta}>
+                          Level {entryLevel} · Tap for badges
+                        </Text>
+                      </View>
+
+                      <View style={styles.leaderboardXpBadge}>
+                        <Ionicons name={metricIcon} size={12} color="#0284C7" />
+                        <Text style={styles.leaderboardXpText}>{metricValue}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+
+              {leaderboardEntries.length > 5 ? (
+                <TouchableOpacity
+                  style={styles.leaderboardToggleBtn}
+                  onPress={() => setShowAllLeaderboard((prev) => !prev)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.leaderboardToggleText}>
+                    {showAllLeaderboard
+                      ? 'Show Top 5'
+                      : `View All ${leaderboardEntries.length} Learners`}
+                  </Text>
+                  <Ionicons
+                    name={showAllLeaderboard ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color="#0284C7"
+                  />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </Animatable.View>
+
           {/* Settings */}
           <Animatable.View animation="fadeInUp" delay={300}>
             <Text style={styles.sectionTitle}>Settings</Text>
@@ -815,7 +1247,25 @@ export default function ProfileScreen({ navigation }: any) {
                   size={88}
                   ringWidth={3}
                 />
-                <Text style={styles.avatarPreviewText}>Tap a preset or paste an image link</Text>
+                <View style={styles.photoPickerActionsRow}>
+                  <TouchableOpacity
+                    style={styles.galleryPickBtn}
+                    onPress={handlePickFromGallery}
+                    activeOpacity={0.82}
+                  >
+                    <Ionicons name="images-outline" size={16} color="#FFFFFF" />
+                    <Text style={styles.galleryPickBtnText}>Gallery</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.cameraPickBtn}
+                    onPress={handleTakePhoto}
+                    activeOpacity={0.82}
+                  >
+                    <Ionicons name="camera-outline" size={16} color="#0284C7" />
+                    <Text style={styles.cameraPickBtnText}>Take Photo</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.avatarPreviewText}>Or tap a preset or paste an image link</Text>
                 <View style={styles.presetAvatarRow}>
                   {PRESET_AVATARS.map((preset) => {
                     const selected = editPhoto.trim() === preset.key;
@@ -879,20 +1329,25 @@ export default function ProfileScreen({ navigation }: any) {
               </View>
 
               {/* Display Avatar Link Input */}
-              <Text style={styles.inputLabel}>Avatar Image URL</Text>
+              <Text style={styles.inputLabel}>Avatar Image URL (Optional)</Text>
               <View style={styles.modalInputWrapper}>
                 <Ionicons name="image-outline" size={20} color={COLORS.primary} style={{ marginRight: 8 }} />
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="Paste profile photo URL"
+                  placeholder="Paste profile photo URL or upload above"
                   placeholderTextColor={COLORS.textSecondary}
-                  value={editPhoto}
+                  value={editPhoto.startsWith('data:') ? 'Custom gallery photo selected' : editPhoto}
                   onChangeText={setEditPhoto}
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
+                {editPhoto.startsWith('data:') ? (
+                  <TouchableOpacity onPress={() => setEditPhoto('')}>
+                    <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+                ) : null}
               </View>
-              <Text style={styles.inputHint}>Tip: You can use any image link (PNG or JPG) from the web to display a custom avatar!</Text>
+              <Text style={styles.inputHint}>Upload directly from your gallery above or paste any PNG/JPG image link.</Text>
 
               {/* Save & Cancel CTAs */}
               <TouchableOpacity
@@ -918,6 +1373,159 @@ export default function ProfileScreen({ navigation }: any) {
               </TouchableOpacity>
             </ScrollView>
             </View>
+        </View>
+      </Modal>
+
+      {/* Leaderboard Member Achievements Modal */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={Boolean(selectedMember)}
+        onRequestClose={() => setSelectedMember(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBlurContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Learner Achievements</Text>
+              <TouchableOpacity
+                onPress={() => setSelectedMember(null)}
+                style={styles.modalCloseBtn}
+              >
+                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {selectedMember ? (() => {
+              const memberProg: UserProgress = selectedMemberProgress ?? {
+                uid: selectedMember.uid,
+                completedLessons: [],
+                completedPaths: Array.from(
+                  { length: selectedMember.unitsCount },
+                  (_, i) => `u_${i}`,
+                ),
+                totalXP: selectedMember.totalXP,
+                streakDays: selectedMember.streakDays,
+                lastPracticeDate: '',
+                lessonXP: {},
+                quizScores: {},
+                practicedSigns: Array.from(
+                  { length: selectedMember.practicedCount },
+                  (_, i) => `s_${i}`,
+                ),
+                completedRoleplays: Array.from(
+                  { length: selectedMember.roleplaysCount },
+                  (_, i) => `r_${i}`,
+                ),
+              };
+              const effectiveSignsCount = selectedMemberProgress
+                ? Math.max(
+                    selectedMember.signsLearned,
+                    (selectedMemberProgress.completedLessons?.length || 0) +
+                      (selectedMemberProgress.practicedSigns?.length || 0),
+                  )
+                : selectedMember.signsLearned;
+              const memberLevel = Math.floor(memberProg.totalXP / 100) + 1;
+              const memberRank =
+                leaderboardEntries.findIndex((e) => e.uid === selectedMember.uid) + 1;
+              const memberBadges = ACHIEVEMENTS_DATA.map((ach) => ({
+                ...ach,
+                ...ach.check(memberProg, effectiveSignsCount),
+              }));
+
+              return (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ paddingBottom: 16 }}
+                >
+                  <View style={styles.memberModalHero}>
+                    <UserAvatar
+                      photoURL={selectedMember.photoURL}
+                      displayName={selectedMember.displayName}
+                      size={74}
+                      ringWidth={3}
+                    />
+                    <Text style={styles.memberModalName}>{selectedMember.displayName}</Text>
+                    <View style={styles.memberModalPills}>
+                      <View style={styles.rankSummaryPill}>
+                        <Ionicons name="trophy-outline" size={12} color="#0284C7" />
+                        <Text style={styles.rankSummaryText}>
+                          Rank #{memberRank > 0 ? memberRank : 1}
+                        </Text>
+                      </View>
+                      <View style={styles.memberLevelPill}>
+                        <Text style={styles.memberLevelText}>Level {memberLevel}</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.memberStatsRow}>
+                    <View style={styles.memberStatBox}>
+                      <Text style={styles.memberStatVal}>{memberProg.totalXP}</Text>
+                      <Text style={styles.memberStatLbl}>Total XP</Text>
+                    </View>
+                    <View style={styles.memberStatBox}>
+                      <Text style={styles.memberStatVal}>{memberProg.streakDays}d</Text>
+                      <Text style={styles.memberStatLbl}>Day Streak</Text>
+                    </View>
+                    <View style={styles.memberStatBox}>
+                      <Text style={styles.memberStatVal}>{effectiveSignsCount}</Text>
+                      <Text style={styles.memberStatLbl}>Signs</Text>
+                    </View>
+                  </View>
+
+                  {loadingMemberModal ? (
+                    <ActivityIndicator
+                      size="small"
+                      color="#0EA5E9"
+                      style={{ marginVertical: 12 }}
+                    />
+                  ) : null}
+
+                  <Text style={styles.memberGridHeading}>Badges & Milestones</Text>
+                  <View style={styles.memberBadgesGrid}>
+                    {memberBadges.map((badge) => (
+                      <View
+                        key={badge.id}
+                        style={[
+                          styles.memberBadgeCard,
+                          badge.earned && { borderColor: badge.accent },
+                          !badge.earned && { opacity: 0.55 },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.memberBadgeIcon,
+                            {
+                              backgroundColor: badge.earned
+                                ? `${badge.accent}20`
+                                : '#F1F5F9',
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={badge.iconName}
+                            size={20}
+                            color={badge.earned ? badge.accent : '#94A3B8'}
+                          />
+                        </View>
+                        <Text style={styles.memberBadgeTitle} numberOfLines={2}>
+                          {badge.label}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.memberBadgeStatus,
+                            badge.earned && { color: badge.accent },
+                          ]}
+                        >
+                          {badge.earned ? 'Unlocked' : badge.progressLabel}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+              );
+            })() : null}
+          </View>
         </View>
       </Modal>
     </LinearGradient>
@@ -1124,34 +1732,34 @@ const styles = StyleSheet.create({
   },
   // Achievements
   achievementCard: {
-    width: 96,
-    height: 124,
+    width: 110,
+    minHeight: 142,
     marginRight: SPACING.sm,
     borderRadius: BORDER_RADIUS.lg,
-    overflow: 'hidden',
+    overflow: 'visible',
     ...SHADOWS.soft,
   },
   achievementLocked: {
-    opacity: 0.55,
+    opacity: 0.65,
   },
   achievementBlur: {
-    padding: SPACING.sm,
-    paddingVertical: SPACING.md,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'space-between',
     borderWidth: 1.5,
-    borderColor: 'rgba(45, 199, 255, 0.15)',
+    borderColor: 'rgba(45, 199, 255, 0.2)',
     backgroundColor: '#ffffff',
     borderRadius: BORDER_RADIUS.lg,
-    overflow: 'hidden',
-    height: '100%',
+    flex: 1,
   },
   achievementIconBg: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   achievementLabel: {
     fontSize: 11,
@@ -1687,5 +2295,302 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  photoPickerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  galleryPickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: '#0284C7',
+  },
+  galleryPickBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  cameraPickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  cameraPickBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  leaderboardSection: {
+    marginBottom: SPACING.lg,
+  },
+  leaderboardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.sm,
+  },
+  leaderboardSub: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  rankSummaryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  rankSummaryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  leaderboardCard: {
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: 1.5,
+    borderColor: 'rgba(45, 199, 255, 0.15)',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    ...SHADOWS.soft,
+  },
+  leaderboardLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 20,
+  },
+  leaderboardLoadingText: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  leaderboardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  leaderboardRowSelf: {
+    backgroundColor: '#F0F9FF',
+  },
+  leaderboardRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  rankBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  rankNumber: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  leaderboardNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  leaderboardName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    flexShrink: 1,
+  },
+  youPill: {
+    backgroundColor: '#0284C7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  youPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  leaderboardMeta: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  leaderboardXpBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  leaderboardXpText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  leaderboardToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 11,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    backgroundColor: '#F8FAFC',
+  },
+  leaderboardToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  leaderboardTabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  leaderboardTabPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  leaderboardTabPillActive: {
+    backgroundColor: '#E0F2FE',
+    borderColor: '#0EA5E9',
+  },
+  leaderboardTabText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  leaderboardTabTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
+  },
+  memberModalHero: {
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  memberModalName: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  memberModalPills: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  memberLevelPill: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  memberLevelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  memberStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  memberStatBox: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  memberStatVal: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  memberStatLbl: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  memberGridHeading: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 10,
+  },
+  memberBadgesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  memberBadgeCard: {
+    width: '31%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingVertical: 11,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    gap: 5,
+  },
+  memberBadgeIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  memberBadgeTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'center',
+  },
+  memberBadgeStatus: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#94A3B8',
   },
 });
