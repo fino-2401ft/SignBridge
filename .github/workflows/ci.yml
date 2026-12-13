@@ -29,6 +29,9 @@ jobs:
       - name: Run Live Bridge & Grammar unit tests
         run: node scripts/test-live-bridge.cjs
 
+      - name: Run curriculum, roleplay & media asset tests
+        run: node scripts/test-curriculum-grammar.cjs
+
   python-avatar-tests:
     name: Python Avatar Motion Generator Tests
     runs-on: ubuntu-latest
@@ -46,3 +49,6 @@ jobs:
 
       - name: Run avatar elbow interpolation unit tests
         run: python -m unittest scripts/test_avatar_motion.py
+
+      - name: Audit Markdown links, placeholders & secrets
+        run: python scripts/verify_markdown_links.py
