@@ -1,6 +1,6 @@
-# SignBridge v2 — Offline-First AI ASL Learning & Two-Way Live Bridge
+# SignBridge — Offline-First AI ASL Learning & Two-Way Live Bridge
 
-[![SignBridge v2 CI](https://github.com/fino-2401ft/SignBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/fino-2401ft/SignBridge/actions/workflows/ci.yml)
+[![SignBridge CI](https://github.com/fino-2401ft/SignBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/fino-2401ft/SignBridge/actions/workflows/ci.yml)
 ![React Native](https://img.shields.io/badge/React_Native-0.81.5-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![Expo SDK 54](https://img.shields.io/badge/Expo_SDK-54-1B1F23?style=flat-square&logo=expo&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-007ACC?style=flat-square&logo=typescript&logoColor=white)
@@ -8,7 +8,7 @@
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Hand_%26_Face-0097A7?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)
 
-**SignBridge v2** is an **Offline-First Edge AI mobile application** (React Native + Expo Dev Client + native Android Kotlin) that bridges communication between Deaf/hard-of-hearing ASL signers and hearing partners. It runs **250-class Isolated Sign Language Recognition** completely on-device in Airplane Mode (`20–26+ FPS` verified on Samsung Galaxy S23) alongside a **Live Two-Way Bridge**, a **3-tier Stylized 2.5D Offline Sign Avatar**, **Hands-Free AI Camera Practice**, **4-stage ASL Pedagogy**, **Interactive Roleplay**, **Creator Studio**, **XP Unit Unlocks**, and **3 Community Leaderboards**.
+**SignBridge** is an **Offline-First Edge AI mobile application** (React Native + Expo Dev Client + native Android Kotlin) that bridges communication between Deaf/hard-of-hearing ASL signers and hearing partners. It runs **250-class Isolated Sign Language Recognition** completely on-device in Airplane Mode (`20–26+ FPS` verified on Samsung Galaxy S23) alongside a **Live Two-Way Bridge**, a **3-tier Stylized 2.5D Offline Sign Avatar**, **Hands-Free AI Camera Practice**, **4-stage ASL Pedagogy**, **Interactive Roleplay**, **Creator Studio**, **XP Unit Unlocks**, and **3 Community Leaderboards**.
 
 ---
 
@@ -19,7 +19,7 @@ Built and documented using **Spec-Driven Development (SDD)** via [GitHub Spec Ki
 | Artifact Pillar | Repository Path | Purpose & Verification Scope |
 | :--- | :--- | :--- |
 | **SDD Constitution** | [.specify/memory/constitution.md](.specify/memory/constitution.md) | 6 architectural invariants (Offline Edge AI, Privacy-on-RAM, ML Parity, 2.5D CSP Canvas, Anti-AI-Slop English UI, CI Gates). |
-| **Product Requirements (PRD)** | [docs/PRD.md](docs/PRD.md) | Personas, v1→v2 gap closure, feature scope, **Privacy, Safety & Offline Resilience**. |
+| **Product Requirements (PRD)** | [docs/PRD.md](docs/PRD.md) | Personas, end-to-end product scope, **Privacy, Safety & Offline Resilience**. |
 | **System Architecture** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mermaid pipeline, layered module map, Face-ablation & Fast TTS design trade-offs. |
 | **Prompts & LLM Eval** | [docs/PROMPTS.md](docs/PROMPTS.md) | SDD prompt workflow, production Gemini prompts, JSON guardrails & offline fallbacks. |
 | **Spec 001: Auth, Navigation & AI Chat** | [specs/001-core-auth-navigation-ai-chat/spec.md](specs/001-core-auth-navigation-ai-chat/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `quickstart.md`, `tasks.md` (+ preserved v1 BiLSTM baseline `ai_model/`). |
@@ -29,7 +29,7 @@ Built and documented using **Spec-Driven Development (SDD)** via [GitHub Spec Ki
 | **Spec 005: Offline 2.5D Sign Avatar** | [specs/005-offline-sign-avatar-2-5d/spec.md](specs/005-offline-sign-avatar-2-5d/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/avatar-canvas-protocol.md`, `tasks.md`. |
 | **Spec 006: Roleplay & Creator Studio** | [specs/006-roleplay-creator-studio/spec.md](specs/006-roleplay-creator-studio/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/firestore-decks-tutor.md`, `tasks.md`. |
 | **Quantitative ML Benchmarks** | [docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md](docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) | 250-clip Top-1 (`86.4%` / `85.6%`), Python↔TS parity (`2.98e-8`), `0/100` False Positive report. |
-| **Comprehensive Upgrade Report** | [docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md) | Full engineering delta from baseline v1 to SignBridge v2. |
+| **Comprehensive Technical Report** | [docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md) | Full engineering report covering architecture, ML benchmarks, and product upgrades. |
 | **Automated CI Workflow** | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Runs `npx tsc --noEmit`, `node scripts/test-live-bridge.cjs`, and `python -m unittest scripts/test_avatar_motion.py`. |
 | **License & Model Attribution** | [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | MIT License + upstream notices for `hoyso48` (MIT), MediaPipe (Apache 2.0), Google Kaggle ISLR. |
 
@@ -111,13 +111,13 @@ npx expo start --dev-client --lan --port 8081
 
 To preserve clean multi-contributor workflow via Pull Requests, five independent workstreams remain open for contributor PRs:
 
-1. **Product Discovery & Accessibility Docs (`docs/product/`):** `01-product-discovery.md`, `02-user-stories-acceptance.md`, and `03-accessibility-wcag-audit.md`.
+1. **Product Analysis & Spec Index (`docs/1-product-discovery/` → `docs/5-feature-specification/`):** Product discovery & personas, requirements analysis, user stories & acceptance matrix, WCAG 2.1 AA accessibility audit, and master feature specification index linking `specs/001`–`007`.
 2. **Spec 007 — Gamification, XP Unlock, Leaderboards & Native Profile Media (`specs/007-gamification-leaderboards-profile/`):** Full GitHub Spec Kit package (`spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `checklists/requirements.md`) covering `100 XP` Early Unit Unlock, 3 Leaderboards, 6 dynamic Achievements, and `expo-image-picker` avatar uploads.
-3. **Expanded Automated Unit Tests & CI (`scripts/` + `.github/workflows/ci.yml`):** Add `scripts/test-curriculum-grammar.cjs`, `scripts/test-roleplay-decks.cjs`, and `scripts/verify_markdown_links.py` to CI.
+3. **Expanded Automated Unit Tests & CI (`scripts/` + `.github/workflows/ci.yml`):** Add `scripts/test-curriculum-grammar.cjs`, `scripts/test-islr-contract.cjs`, and `scripts/verify_markdown_links.py` to CI.
 4. **LLM Eval & Device QA Protocol (`docs/reports/LLM_EVAL_BENCHMARK.md`, `docs/TESTING_AND_QA.md`):** Structured prompt evaluation suite across Gemini/offline fallbacks and physical Android QA checklist.
 5. **TalkBack / WCAG AA Accessibility Props (`src/screens/`):** Add `accessibilityLabel`, `accessibilityHint`, and `accessibilityRole` to interactive controls across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx`.
 
-- **Preserved v1 ML Baseline:** Legacy WLASL 24-class PyTorch BiLSTM files (`ai_model/`, `data/`, `models/best_bilstm.pth`) remain at root for architectural comparison alongside [SignBridge v2 Upgrade Report](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md).
+- **Preserved Baseline Model:** Legacy WLASL 24-class PyTorch BiLSTM files (`ai_model/`, `data/`, `models/best_bilstm.pth`) remain at root for benchmark comparison alongside [SignBridge Technical Report](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md).
 
 ## License & Attribution
 
