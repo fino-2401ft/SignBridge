@@ -11,12 +11,12 @@ This directory follows **Spec-Driven Development (SDD)** alongside **Product AI 
 - **[Spec 005: Offline 3-Tier 2.5D Sign Avatar](../specs/005-offline-sign-avatar-2-5d/spec.md)** — `spec.md` · [plan.md](../specs/005-offline-sign-avatar-2-5d/plan.md) · [data-model.md](../specs/005-offline-sign-avatar-2-5d/data-model.md) · [contracts/avatar-canvas-protocol.md](../specs/005-offline-sign-avatar-2-5d/contracts/avatar-canvas-protocol.md) · [tasks.md](../specs/005-offline-sign-avatar-2-5d/tasks.md)
 - **[Spec 006: Interactive Roleplay & Creator Studio](../specs/006-roleplay-creator-studio/spec.md)** — `spec.md` · [plan.md](../specs/006-roleplay-creator-studio/plan.md) · [data-model.md](../specs/006-roleplay-creator-studio/data-model.md) · [contracts/firestore-decks-tutor.md](../specs/006-roleplay-creator-studio/contracts/firestore-decks-tutor.md) · [tasks.md](../specs/006-roleplay-creator-studio/tasks.md)
 - **[Spec 007: Gamification, XP Unlock, Leaderboards & Profile Avatar](../specs/007-gamification-leaderboards-profile/spec.md)** — `spec.md` · [plan.md](../specs/007-gamification-leaderboards-profile/plan.md) · [data-model.md](../specs/007-gamification-leaderboards-profile/data-model.md) · [tasks.md](../specs/007-gamification-leaderboards-profile/tasks.md) · [checklists/requirements.md](../specs/007-gamification-leaderboards-profile/checklists/requirements.md)
-- **Teammate Open PR Backlog:**
-  1. `docs/1-product-discovery/` → `docs/5-feature-specification/` (Product Discovery, Requirements Analysis, User Stories Matrix, WCAG Audit & Master Feature Spec Index)
-  2. ~~`specs/007-gamification-leaderboards-profile/`~~ — completed (see Spec 007 above)
-  3. Expanded CI tests (`scripts/test-curriculum-grammar.cjs`, `scripts/test-islr-contract.cjs`, `scripts/verify_markdown_links.py`)
-  4. `docs/reports/LLM_EVAL_BENCHMARK.md` & `docs/TESTING_AND_QA.md`
-  5. TalkBack / WCAG AA accessibility labels across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx`
+- **Teammate PR Backlog:**
+  1. ~~Product discovery, user stories & WCAG audit~~ — completed in PR #19 as [`product/`](product/01-product-discovery.md) (requirements analysis and master spec index still open)
+  2. ~~`specs/007-gamification-leaderboards-profile/`~~ — completed in PR #20 (see Spec 007 above)
+  3. ~~Expanded CI tests~~ — `scripts/test-curriculum-grammar.cjs` and `scripts/verify_markdown_links.py` in PR #21; `scripts/test-islr-contract.cjs` and `scripts/verify-native-sources.cjs` added with the audit remediation
+  4. ~~[`reports/LLM_EVAL_BENCHMARK.md`](reports/LLM_EVAL_BENCHMARK.md) & [`TESTING_AND_QA.md`](TESTING_AND_QA.md)~~ — completed in PR #22
+  5. TalkBack / WCAG AA accessibility labels across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx` — **still open**: PR #23 merged CI files under this title but no screen changes
 
 ## 2. Product AI End-to-End Documentation
 - **[Product Requirements Document (PRD)](PRD.md)** — Executive summary, personas, product scope, Privacy/Safety/Offline Resilience, and verified success criteria.

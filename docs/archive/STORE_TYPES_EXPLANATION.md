@@ -1,7 +1,7 @@
 # TÀI LIỆU GIẢI THÍCH STORES & TYPES TRONG SIGNBRIDGE
 *(Tài liệu chuyên sâu phục vụ báo cáo Đồ án tốt nghiệp / DACN1)*
 
-Trong kiến trúc React Native của dự án **SignBridge**, hai thư mục [src/store/](file:///d:/2SignBridgeApp/src/store/) và [src/types/](file:///d:/2SignBridgeApp/src/types/) đóng vai trò cực kỳ quan trọng trong việc **quản lý dữ liệu toàn cục** và **ràng buộc kiểu dữ liệu**.
+Trong kiến trúc React Native của dự án **SignBridge**, hai thư mục [src/store/](../../src/store) và [src/types/](../../src/types) đóng vai trò cực kỳ quan trọng trong việc **quản lý dữ liệu toàn cục** và **ràng buộc kiểu dữ liệu**.
 
 Dưới đây là giải thích chi tiết mục đích, cách hoạt động và cấu trúc của từng file:
 
@@ -14,7 +14,7 @@ Dưới đây là giải thích chi tiết mục đích, cách hoạt động v�
 *   *Cơ chế hoạt động:* Zustand tạo ra các "kho chứa" (Store) nằm ngoài cây giao diện. Các màn hình (Screens) hoặc Component có thể đăng ký lắng nghe trực tiếp các biến trong Store. Khi dữ liệu trong Store thay đổi, giao diện tương ứng sẽ tự động cập nhật ngay lập tức.
 
 ### 1. authStore.ts (Trạng thái Xác thực & Tài khoản đăng nhập)
-Nằm tại [src/store/authStore.ts](file:///d:/2SignBridgeApp/src/store/authStore.ts), chịu trách nhiệm lưu trữ phiên làm việc của người dùng hiện tại.
+Nằm tại [src/store/authStore.ts](../../src/store/authStore.ts), chịu trách nhiệm lưu trữ phiên làm việc của người dùng hiện tại.
 
 *   **Các biến trạng thái chính:**
     *   `user` (Kiểu `AuthUser | null`): Chứa thông tin tài khoản đang đăng nhập (UID, Email, Tên hiển thị, Ảnh đại diện, và vai trò `STUDENT` hoặc `ADMIN`).
@@ -27,7 +27,7 @@ Nằm tại [src/store/authStore.ts](file:///d:/2SignBridgeApp/src/store/authSto
     *   `setStatus(status)`: Cập nhật trạng thái xác thực.
 
 ### 2. progressStore.ts (Trạng thái Tiến độ Học tập của Học viên)
-Nằm tại [src/store/progressStore.ts](file:///d:/2SignBridgeApp/src/store/progressStore.ts), lưu trữ điểm số, chuỗi ngày học (streak) và danh sách bài học đã hoàn thành của người dùng.
+Nằm tại [src/store/progressStore.ts](../../src/store/progressStore.ts), lưu trữ điểm số, chuỗi ngày học (streak) và danh sách bài học đã hoàn thành của người dùng.
 
 *   **Tại sao cần Store này?** Thay vì mỗi lần học xong 1 từ hoặc hoàn thành 1 quiz, chúng ta phải gọi đọc/ghi trực tiếp lên Firestore (gây trễ mạng và tốn quota cơ sở dữ liệu), ứng dụng sẽ cập nhật ngay lập tức lên `progressStore` để cập nhật giao diện tức thì (như thanh kéo phần trăm tiến độ, điểm số XP tăng lên), sau đó tiến hành đồng bộ ngầm với Firestore.
 *   **Các biến trạng thái chính:**
@@ -45,7 +45,7 @@ Nằm tại [src/store/progressStore.ts](file:///d:/2SignBridgeApp/src/store/pro
 Dự án viết bằng **TypeScript**, do đó các file `types` đóng vai trò định nghĩa cấu trúc dữ liệu chuẩn (Data Contracts). Chúng đảm bảo lập trình viên không truyền thiếu tham số, sai chính tả tên trường dữ liệu và giúp trình biên dịch phát hiện lỗi ngay khi đang viết code thay vì đợi đến lúc chạy thử bị crash.
 
 ### 1. auth.types.ts (Kiểu dữ liệu xác thực & Tài khoản)
-Nằm tại [src/types/auth.types.ts](file:///d:/2SignBridgeApp/src/types/auth.types.ts).
+Nằm tại [src/types/auth.types.ts](../../src/types/auth.types.ts).
 
 *   **`UserProfile`:** Định nghĩa chính xác cấu trúc tài liệu của học viên lưu trên Firestore, bao gồm:
     ```typescript
@@ -64,7 +64,7 @@ Nằm tại [src/types/auth.types.ts](file:///d:/2SignBridgeApp/src/types/auth.t
 *   **`AuthUser` & `AuthState`:** Định nghĩa kiểu dữ liệu lưu trữ cho Zustand `authStore` để quản lý kiểu đầu vào/đầu ra của hàm đăng nhập.
 
 ### 2. data.types.ts (Kiểu dữ liệu nghiệp vụ học tập & Từ điển)
-Nằm tại [src/types/data.types.ts](file:///d:/2SignBridgeApp/src/types/data.types.ts).
+Nằm tại [src/types/data.types.ts](../../src/types/data.types.ts).
 
 *   **`Sign` (Từ vựng thủ ngữ):** Định nghĩa cấu trúc của một từ vựng cử chỉ trong từ điển:
     *   `id`: ID của từ.

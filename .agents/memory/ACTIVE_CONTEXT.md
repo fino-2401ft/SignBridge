@@ -1,8 +1,16 @@
 # Active Context & Session Ledger
 
-> Cập nhật ngày 2026-12-04 sau khi triển khai Issue #15 trên nhánh `feature/camera-hud-alerts` và mở PR #17.
+> Cập nhật ngày 2026-12-14. Đọc mục **Trạng thái hiện tại** trước. Mục 1–3 bên dưới là lịch sử của monorepo v1 (`frontend/`, `backend/`, `ai-service/`, PyTorch BiLSTM, scorer mô phỏng) và **không còn mô tả cấu trúc v2 hiện tại**.
 
-## 1. Repository và mốc đã xác minh
+## Trạng thái hiện tại (2026-12-14)
+
+- **Repo:** `fino-2401ft/SignBridge`, `main` tại `e72c04d` (đã merge PR #19–#23). Ứng dụng v2 là Expo 54 ở gốc repo (`src/`, `assets/`, `scripts/`), 7 spec trong `specs/001`–`007`.
+- **Nhận diện:** on-device, model `hoyso48` (`src/ml/islrContract.ts`, `src/ml/useOnDeviceIslr.ts`); không còn dùng server Python hay scorer mô phỏng.
+- **Kiểm toán 6,7/10:** nhánh `fix/audit-p0-remediation` sửa notices SHA-256, Firestore/Storage rules (`backend/`), Firebase config qua `.env`, `toggleLikeDeck` dùng transaction, timeout cho Chat/Gloss Tutor, Privacy Policy, tách Accuracy/Macro-F1, link hỏng, và thêm `scripts/test-islr-contract.cjs`, `scripts/verify-native-sources.cjs`, job Android build vào CI.
+- **Blocker P0 còn lại:** `android/` (plugin Kotlin, `MainApplication.kt`, hai file `.task`, Gradle) chưa có trong Git. `.gitignore` đã cho phép commit; cần chép từ máy phát triển. CI sẽ đỏ ở bước `verify-native-sources` cho tới khi có.
+- **Còn mở:** log S23 (FPS, p95, Airplane Mode), false-accept ở ngưỡng sản phẩm `0.45/0.08` và `0.40/0.08`, ánh xạ `hesheit → go`, nhãn TalkBack (PR #23 không chứa thay đổi màn hình), 40 lượt `any` trong `src/`.
+
+## 1. Repository và mốc đã xác minh (lịch sử v1)
 
 - **Baseline phát triển tiếp** là `fino-2401ft/SignBridge` trên remote `target`. `target/main` đang ở `5a75efc` (114 commits). Đợt 1–5 đã được tích hợp qua PR #1, #3, #8, #10, #11. PR #13 đã merge pipeline CI, test runner, tài liệu đóng góp và bản sửa fallback NLTK cho từ ngoài từ vựng. [Repository](https://github.com/fino-2401ft/SignBridge) · [PR #13](https://github.com/fino-2401ft/SignBridge/pull/13)
 - **`D:/PROJECT/SignBridge-monorepo`** là worktree monorepo. Đang checkout `feature/camera-hud-alerts` tại `22724c2` (**117 commits**, +3 commits giải quyết Issue #15), đã mở [PR #17](https://github.com/fino-2401ft/SignBridge/pull/17). Local checks sau chỉnh sửa cuối: `frontend typecheck` (0 lỗi), `frontend npm test` (**27/27 passed** trên 7 suites), `backend/functions build` (0 lỗi).
@@ -26,7 +34,7 @@
 
 ## 4. Backlog và cách duy trì context
 
-**Cập nhật sau khi chốt phạm vi ngày 2026-12-05.** Android và web dành riêng cho học viên. Trọng tâm B là học từ rồi tự luyện trước camera. Galaxy S23 là thiết bị kiểm thử. Chọn ASL cho kế hoạch v2 theo ưu tiên khả thi của người dùng. UI tiếng Việt, lịch 10 tuần và các ngưỡng chất lượng là đề xuất. Chưa chạy benchmark S23. Xem [kế hoạch v2](../../docs/SIGNBRIDGE_V2_PLAN.md) cho các mốc và phạm vi dịch trực tiếp. Ghi chú thảo luận bên dưới là lịch sử trước khi chốt phạm vi.
+**Cập nhật sau khi chốt phạm vi ngày 2026-12-05.** Android và web dành riêng cho học viên. Trọng tâm B là học từ rồi tự luyện trước camera. Galaxy S23 là thiết bị kiểm thử. Chọn ASL cho kế hoạch v2 theo ưu tiên khả thi của người dùng. UI tiếng Việt, lịch 10 tuần và các ngưỡng chất lượng là đề xuất. Chưa chạy benchmark S23. Xem [kế hoạch v2](../../docs/archive/SIGNBRIDGE_V2_PLAN.md) cho các mốc và phạm vi dịch trực tiếp. Ghi chú thảo luận bên dưới là lịch sử trước khi chốt phạm vi.
 
 **Đề xuất đang thảo luận ngày 2026-12-05.** Người dùng đang cân nhắc xây SignBridge v2 cho cả Android và web, dùng mô hình từ cuộc thi Google ISLR để luyện ký hiệu ASL riêng lẻ. Ứng viên thử đầu tiên là notebook GRU của JosephZahar, có mã xuất TFLite và đầu vào `[T, 543, 3]`. Cần kiểm tra quyền sử dụng trọng số, tái tạo file mô hình và đo trên hai thiết bị đích. Chưa chốt kiến trúc, chọn checkpoint hoặc thay đổi backlog v1.
 

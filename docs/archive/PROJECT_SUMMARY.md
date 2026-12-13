@@ -182,5 +182,5 @@ sequenceDiagram
 ---
 
 ## V. CÁC TÀI LIỆU QUAN TRỌNG KÈM THEO
-1.  **[walkthrough.md](file:///C:/Users/ASUS/.gemini/antigravity-ide/brain/6adcdd41-0817-4181-9291-e72ecf7c6d0f/walkthrough.md):** Nhật ký chi tiết toàn bộ các thay đổi sửa lỗi giao diện, cấu hình API Key và giải pháp cho lỗi trắng màn hình Introduction.
-2.  **[sentence_visualizer_log.md](file:///d:/2SignBridgeApp/sentence_visualizer_log.md):** Tài liệu phân tích kỹ thuật và nhật ký xây dựng Trình dựng câu cử chỉ tự động bằng thuật toán phân tách ngữ pháp ASL.
+1.  **`walkthrough.md` (local agent note, not in this repository):** Nhật ký chi tiết toàn bộ các thay đổi sửa lỗi giao diện, cấu hình API Key và giải pháp cho lỗi trắng màn hình Introduction.
+2.  **[sentence_visualizer_log.md](sentence_visualizer_log.md):** Tài liệu phân tích kỹ thuật và nhật ký xây dựng Trình dựng câu cử chỉ tự động bằng thuật toán phân tách ngữ pháp ASL.

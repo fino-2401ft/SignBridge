@@ -18,7 +18,7 @@ This document records the technology stack, algorithmic design, and architectura
 
 ASL grammar is different from English or Vietnamese natural language syntax. It focuses on meaning-carrying words, drops grammatical fillers, and restructures question phrases (typically placing the question word at the end). 
 
-We implemented a lightweight, high-performance client-side **NLP Parser** in [aslGrammarParser.ts](file:///d:/2SignBridgeApp/src/utils/aslGrammarParser.ts):
+We implemented a lightweight, high-performance client-side **NLP Parser** in [aslGrammarParser.ts](../../src/utils/aslGrammarParser.ts):
 
 ### 1. Normalization & Tokenization
 * Sanitizes punctuation (commas, question marks, periods) and forces lowercase.
@@ -54,11 +54,11 @@ We implemented a lightweight, high-performance client-side **NLP Parser** in [as
 
 ## 📺 Component Architecture
 
-### 1. Trigger Card ([DictionaryScreen.tsx](file:///d:/2SignBridgeApp/src/screens/DictionaryScreen.tsx))
+### 1. Trigger Card ([DictionaryScreen.tsx](../../src/screens/DictionaryScreen.tsx))
 * Real-time listener: Computes matched signs on query text updates.
 * If `matchedSigns.length >= 2`, displays an action card directly under the search bar detailing the parsed ASL gloss progression (e.g., `Gloss: HELLO → THANKYOU`).
 
-### 2. Sequential Video Player ([SentencePlayerModal.tsx](file:///d:/2SignBridgeApp/src/components/ui/SentencePlayerModal.tsx))
+### 2. Sequential Video Player ([SentencePlayerModal.tsx](../../src/components/ui/SentencePlayerModal.tsx))
 * **Scrolling Timeline**: Embeds a `<ScrollView horizontal>` containing pill steps of the sentence words. Highlight indicates the active word. Tapping any pill jumps directly to that part of the sentence.
 * **Autoplay Controller**: Listens to the `onPlaybackStatusUpdate` callback from `<Video>`. When `status.didJustFinish === true` and autoplay is active, the controller increments the active word index, triggering a seamless transition to the next sign video.
 * **Playback Speed**: Updates the rate of the player between `0.5x`, `0.75x`, `1.0x`, and `1.5x` dynamically using `setRateAsync` while maintaining pitch correction.

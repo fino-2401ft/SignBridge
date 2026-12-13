@@ -74,6 +74,8 @@ Tested via `evaluatePrediction` (`minHandPresentRatio = 0.25`, `minMotionScore =
 - **50 stationary hand trials** (repeated single frame with zero motion): **0 false accepts**
 - **Total False Positive Rate:** **`0 / 100` (`0.0%`)** (Requirement: `<= 5.0%`)
 
+> **Limits of this test:** the 100 negatives are synthetic (hands removed, or one frame repeated), not a person moving naturally or signing a word outside the 250-class vocabulary. The gates used here (`minConfidence = 0.65`, `minMargin = 0.15`, `DEFAULT_REJECTION_CONFIG`) are stricter than the shipped screens: Free Sign and Practice call `evaluateSequence` with `0.45 / 0.08`, and Roleplay with `0.40 / 0.08`. The false-accept rate at those product thresholds has not been measured yet. The 10 parity clips in §1.2 were chosen among clips the model classifies correctly, so they confirm numerical parity, not accuracy.
+
 ---
 
 ## 3. Go / No-Go Acceptance Checklist
@@ -81,8 +83,10 @@ Tested via `evaluatePrediction` (`minHandPresentRatio = 0.25`, `minMotionScore =
 | Criterion | Target | Verified Result | Status |
 | :--- | :--- | :--- | :---: |
 | Python ↔ TS/Android Parity | `max(\|p_ts - p_py\|) < 1e-4`, Top-1 match | `2.98e-8`, **10/10** exact match across 6 signers | **PASS** |
-| False Positive Rate (`HANDS OUT` / stationary) | `<= 5%` on 100 trials | **`0 / 100` (`0.0%`)** | **PASS** |
-| Recognition Accuracy / Macro-F1 | `>= 0.85` target | `86.4%` Top-1 (`0.824` Macro-F1 over 250 1-shot classes; `85%–93.9%` on 4/6 signers) | **PASS (offline benchmark; log live multi-user defense set)** |
+| False Positive Rate (`HANDS OUT` / stationary) | `<= 5%` on 100 trials | **`0 / 100` (`0.0%`)** at benchmark gates `0.65 / 0.15` | **PASS (synthetic negatives only; see note)** |
+| Recognition Top-1 Accuracy | `>= 85%` | `86.4%` Variable-`T`, `85.6%` Android Sparse `T=30` (offline, 250 clips) | **PASS (offline benchmark)** |
+| Recognition Macro-F1 | `>= 0.85` | `0.824` Variable-`T`, `0.818` Android Sparse `T=30` | **FAIL (below target)** |
+| Per-signer spread | — | `60.0%` to `93.9%` Android Sparse; 4 of 6 signers `>= 85%` | **Reported, not gated** |
 | Curriculum Synchronization | Unit 1–5 100% ISLR-250 | 50 unique ISLR words seeded (`seed.cjs` v5), 14 reference videos PASS `winner.tflite`, 36 remaining queued | **PASS** |
 | 100% English UI | 0 user-facing Vietnamese strings | Audited full `src/`; cleaned final strings in `useAuth.ts`, `auth.service.ts`, `HelpSupportScreen.tsx` | **PASS** |
 | TypeScript Build Check | `npx tsc --noEmit` exit `0` | Exit `0` | **PASS** |
