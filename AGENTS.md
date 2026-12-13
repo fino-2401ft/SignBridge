@@ -6,7 +6,7 @@ This repository follows **Spec-Driven Development (SDD)** powered by [GitHub Spe
 
 1. **Project Constitution:** [.specify/memory/constitution.md](.specify/memory/constitution.md) — non-negotiable architectural, privacy, ML parity, and verification principles.
 2. **Product & Architecture Docs:** [docs/PRD.md](docs/PRD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROMPTS.md](docs/PROMPTS.md).
-3. **Executable Feature Specs:** `specs/001-core-auth-navigation-ai-chat/`, `specs/002-asl-curriculum-dictionary-flashcards/`, `specs/003-offline-islr-recognition/`, `specs/004-live-two-way-bridge/`, `specs/005-offline-sign-avatar-2-5d/`, `specs/006-roleplay-creator-studio/`, and teammate-assigned `specs/007-gamification-leaderboards-profile/`.
+3. **Executable Feature Specs:** `specs/001-core-auth-navigation-ai-chat/`, `specs/002-asl-curriculum-dictionary-flashcards/`, `specs/003-offline-islr-recognition/`, `specs/004-live-two-way-bridge/`, `specs/005-offline-sign-avatar-2-5d/`, `specs/006-roleplay-creator-studio/`, and [`specs/007-gamification-leaderboards-profile/`](specs/007-gamification-leaderboards-profile/spec.md).
 4. **Session Memory:** [.agents/memory/ACTIVE_CONTEXT.md](.agents/memory/ACTIVE_CONTEXT.md) and [.agents/memory/DECISION_LOG.md](.agents/memory/DECISION_LOG.md).
 
 ## Installed Agent Skills (`.agents/skills/`)
