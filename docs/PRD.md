@@ -16,8 +16,8 @@
 ## 2. Problem Statement & Target Personas
 
 ### Core Problems Solved (From SignBridge v1 → v2)
-1. **Unusable Capture Latency & PC Server Lock-In:** `expo-camera` polling (`~2–4 FPS`) over WebSockets introduced 8–15s delays and orientation bugs; **SignBridge v2** runs at `20–26+ FPS` natively on-device.
-2. **Vocabulary Mismatch (28 vs 250 Classes):** Legacy PyTorch BiLSTM covered only 28 custom signs; **SignBridge v2** uses the 1st-place Kaggle Google ISLR checkpoint (`250` classes) and aligns Units 1–5 100% to verified `ISLR_LABEL_SET_LOWER` signs.
+1. **Unusable Capture Latency & PC Server Lock-In:** `expo-camera` polling (`~2–4 FPS`) over WebSockets introduced 8–15s delays and orientation bugs; **SignBridge v2** runs the camera natively on-device at `640x480 @ 30 FPS` (measured S23 frame rate pending telemetry capture).
+2. **Vocabulary Mismatch (24–28 vs 250 Classes):** The legacy PyTorch BiLSTM checkpoint `models/best_bilstm.pth` outputs only 24 classes (its `classes.txt` lists 28 labels, the figure cited in the DACN1 report); **SignBridge v2** uses the 1st-place Kaggle Google ISLR checkpoint (`250` classes) and aligns Units 1–5 100% to verified `ISLR_LABEL_SET_LOWER` signs.
 3. **One-Way Fragmented Translation:** Isolated gloss tokens lack English grammar and partner voice output; **Live Two-Way Bridge** pairs an offline ASL grammar engine + Gemini LLM + Fast MP3/Gemini TTS with **Voice/Text → ASL Video & 2.5D Avatar + 180° Flip**.
 4. **Pedagogical Depth & Motivation:** Replaced word-list-only quizzes with multimedia Lesson 1 (`Video + 2.5D Avatar`), 5 ASL Parameters, Roleplay Briefings, unlimited-size Creator Studio decks, XP-gated early Unit unlocking (`100 XP`), and 3 live Leaderboards.
 
@@ -50,17 +50,19 @@
 3. **Airplane Mode & Offline Continuity:**
    - Core AI signing (`PracticeScreen`, `RoleplaySessionScreen`, `TranslationScreen` Sign → Text), `62` local `.mp4` videos, `62` `.jpg` thumbnails, `310`-key Sign Avatar catalog, and offline English gloss synthesis (`aslToEnglishGrammar.ts`) operate with zero internet access.
 4. **API Quota, Timeout & Secret Protection:**
-   - Every Gemini call enforces strict `AbortController` timeouts (`6s–30s`), handles `404`/`429`/`503` gracefully without throwing unhandled UI errors, and falls back deterministically (`offline_fallback` text + `40 ms` haptic cue when voice audio is unavailable).
+   - Every Gemini, OpenRouter and TTS request enforces an `AbortController` timeout: Live Bridge `18 s` text / `30 s` audio (`bridgeAi.service.ts`), AI Chat and AI Gloss Tutor `18 s` per request (`src/utils/fetchWithTimeout.ts`), Fast TTS `6 s` and Gemini TTS `12 s` (`bridgeAudio.service.ts`). Requests handle `404`/`429`/`503` gracefully without throwing unhandled UI errors, and falls back deterministically (`offline_fallback` text + `40 ms` haptic cue when voice audio is unavailable).
    - `.env` and `google-services.json` are excluded via `.gitignore`; `THIRD_PARTY_NOTICES.md` attributes upstream MIT/Apache-2.0 models cleanly.
 
 ---
 
-## 5. Success Metrics (Verified on Samsung S23 & Benchmark Suite)
+## 5. Success Metrics (Offline Benchmark Suite; Device Telemetry Pending)
 
-| Metric | Target | Verified Result | Source |
-| :--- | :---: | :---: | :--- |
-| 250-Clip Top-1 Accuracy | `>= 80%` | **`86.4%`** (Variable-T) / **`85.6%`** (Android Sparse T=30) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
-| Anti-False-Positive Rate | `<= 5.0%` | **`0 / 100` (`0.0%`)** | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
-| Python ↔ TypeScript Softmax Parity | `< 1e-4` | **`2.98 × 10⁻⁸`** (`10/10` Top-1 match) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
-| Live Camera Preview Frame Rate | `>= 20 FPS` | **`20–26+ FPS`** (`640x480`) | Samsung S23 device run |
+| Metric | Target | Result | Status | Source |
+| :--- | :---: | :---: | :---: | :--- |
+| 250-Clip Top-1 Accuracy | `>= 80%` | **`86.4%`** (Variable-T) / **`85.6%`** (Android Sparse T=30) | Pass (offline) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| 250-Clip Macro-F1 | `>= 0.85` | `0.824` (Variable-T) / `0.818` (Android Sparse T=30) | Below target | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| Anti-False-Positive Rate | `<= 5.0%` | **`0 / 100` (`0.0%`)** on synthetic negatives at gates `0.65 / 0.15` | Pass (benchmark gates only) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| Python ↔ TypeScript Softmax Parity | `< 1e-4` | **`2.98 × 10⁻⁸`** (`10/10` Top-1 match) | Pass | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| Live Camera Preview Frame Rate | `>= 20 FPS` | Not yet logged; camera configured for `640x480 @ 30 FPS` | Pending S23 telemetry | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
+| On-device inference `p95` & Airplane Mode session | `p95 <= 800 ms` | Not yet logged | Pending S23 telemetry | [Testing & QA](TESTING_AND_QA.md) |
 | Automated CI Checks | All Pass | `tsc --noEmit` (`0`), Live Bridge (`8/8`), Avatar Py (`2/2`) | [ci.yml](../.github/workflows/ci.yml) |

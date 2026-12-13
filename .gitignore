@@ -38,9 +38,24 @@ google-services.json
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# native folders
+# /android is committed: it holds the custom VisionCamera plugin (HolisticLandmarkPlugin.kt),
+# MainApplication.kt registration, MediaPipe .task models and Gradle config that a clean
+# `expo prebuild` would NOT regenerate. Only its build outputs and machine-local files are ignored.
 /ios
-/android
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/.kotlin/
+/android/local.properties
+/android/captures/
+/android/app/release/
+/android/app/debug/
+/android/**/*.keystore
+!/android/app/debug.keystore
+/android/**/*.jks
+/android/app/google-services.json
 
 # Python virtualenv & cache (AI server)
 .venv/

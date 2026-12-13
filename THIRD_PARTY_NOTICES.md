@@ -10,8 +10,8 @@ SignBridge v2 integrates open-source machine learning models, landmark pipelines
 - **Artifact:** `assets/models/islr_model.tflite` (`11,242,036` bytes, 250 ASL sign classes, 0 FlexOps / pure standard TFLite built-in ops)
 - **Author:** Hoyeon Lee (`hoyso48`) — 1st Place Solution, Kaggle *Google - Isolated Sign Language Recognition* (2023)
 - **License:** MIT License
-- **SHA-256:** `f55a2bb1604a3fd87d04bfbb924b6088041c243ff5eb00216525a19833a1d32c`
-- **Notes:** Used directly for offline on-device inference via `react-native-fast-tflite` (LiteRT) and paired deterministically with `assets/models/islr_labels_250.json` (`28391415...`).
+- **SHA-256:** `f55a2bb1ebe6d1e912a98e31c6ef3f995c9ae261f408fe115f2008099d3f0bb7`
+- **Notes:** Used directly for offline on-device inference via `react-native-fast-tflite` (LiteRT) and paired with `assets/models/islr_labels_250.json` (SHA-256 `28391415b2e9fe49b81f30d9751158a1469d896418630293f0f5c56559e02ba3`, hashed over LF line endings). Both hashes are pinned in `src/ml/islrContract.ts` and checked on every CI run by `scripts/test-islr-contract.cjs`.
 
 ### Google Kaggle Isolated Sign Language Recognition Dataset (Label Taxonomy & Motion Reference)
 - **Artifact:** `assets/models/islr_labels_250.json` and 250-sign normalized avatar keyframes in `assets/avatar/islr_avatar_250.json`

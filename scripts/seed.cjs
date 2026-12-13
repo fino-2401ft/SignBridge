@@ -12,14 +12,7 @@
 const { initializeApp } = require('firebase/app');
 const { getFirestore, doc, writeBatch, collection, getDocs, deleteDoc, setDoc } = require('firebase/firestore');
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyBh5WzJk-nk_FX3fBe5jMeMCGLkLBaAG6M',
-  authDomain: 'signbridge-c0b9c.firebaseapp.com',
-  projectId: 'signbridge-c0b9c',
-  storageBucket: 'signbridge-c0b9c.firebasestorage.app',
-  messagingSenderId: '438957272127',
-  appId: '1:438957272127:web:d88641dc3ea73a837bdc8a',
-};
+const firebaseConfig = require('./firebaseClientConfig.cjs');
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);

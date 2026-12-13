@@ -1,0 +1,91 @@
+rules_version = '2';
+
+// SignBridge v2 Cloud Firestore rules.
+// Derived from every read/write call site in src/services/*.ts.
+// Deploy from backend/: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'STUDENT') == 'ADMIN';
+    }
+
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // Profiles: any signed-in learner can read (leaderboards in auth.service.ts),
+    // only the owner can write, and nobody can grant themselves the ADMIN role.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isSelf(uid)
+        && request.resource.data.get('role', 'STUDENT') == 'STUDENT';
+      allow update: if isSelf(uid)
+        && request.resource.data.get('role', 'STUDENT') == resource.data.get('role', 'STUDENT');
+      allow delete: if false;
+    }
+
+    // Per-user XP, streaks, practiced signs (learning.service.ts).
+    match /userProgress/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // Spaced-repetition state (flashcard.service.ts).
+    match /flashcardProgress/{uid}/paths/{pathId} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // Curriculum: readable by learners, editable only from the admin screens (admin.service.ts).
+    match /learningPaths/{pathId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+
+      match /{sub=**} {
+        allow read: if signedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /dictionary/{signId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Creator Studio decks (communityDeck.service.ts).
+    match /community_decks/{deckId} {
+      allow read: if signedIn()
+        && (resource.data.isPublic == true || resource.data.authorId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      // The author edits freely (authorId stays fixed). Other learners may only
+      // like/unlike a public deck (one uid, counter moves by exactly 1) or bump practiceCount.
+      allow update: if signedIn() && (
+        (resource.data.authorId == request.auth.uid
+          && request.resource.data.authorId == resource.data.authorId)
+        || (resource.data.isPublic == true && (
+          (onlyChanges(['likedBy', 'likesCount'])
+            && request.resource.data.likesCount - resource.data.likesCount
+               == request.resource.data.likedBy.size() - resource.data.likedBy.size()
+            && math.abs(request.resource.data.likedBy.size() - resource.data.likedBy.size()) == 1)
+          || (onlyChanges(['practiceCount'])
+            && request.resource.data.practiceCount == resource.data.get('practiceCount', 0) + 1)
+        ))
+      );
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

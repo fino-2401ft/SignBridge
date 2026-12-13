@@ -3,7 +3,7 @@
 
 Hệ thống dịch vụ (Services) của dự án **SignBridge** đóng vai trò là lớp nghiệp vụ (Business Logic Layer) trung gian. Chúng chịu trách nhiệm giao tiếp với cơ sở dữ liệu Firebase Firestore, API xác thực Firebase Auth, API trí tuệ nhân tạo OpenRouter, và các dịch vụ native của hệ điều hành (Notifications).
 
-Dưới đây là mô tả chi tiết cách hoạt động của toàn bộ **7 Services** trong thư mục [src/services/](file:///d:/2SignBridgeApp/src/services/):
+Dưới đây là mô tả chi tiết cách hoạt động của toàn bộ **7 Services** trong thư mục [src/services/](../../src/services):
 
 ---
 

@@ -25,7 +25,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.policyCard}>
-            <Text style={styles.lastUpdated}>Last Updated: May 2026</Text>
+            <Text style={styles.lastUpdated}>Last Updated: December 2026</Text>
 
             <Text style={styles.sectionHeader}>1. Information We Collect</Text>
             <Text style={styles.paragraph}>
@@ -44,15 +44,32 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
 
             <Text style={styles.sectionHeader}>3. Data Storage & Security</Text>
             <Text style={styles.paragraph}>
-              All user records are securely managed through Firebase Authentication and Firestore Database servers with strict security rules. You have full access and control over your profile and can request total deletion of your progress data at any time.
+              All user records are securely managed through Firebase Authentication and Firestore Database servers. Security rules let you read and write only your own progress; your profile record (display name, avatar, XP, streak and email) can be read by other signed-in learners because the leaderboards are built from it. You have full access and control over your profile and can request total deletion of your progress data at any time.
             </Text>
 
-            <Text style={styles.sectionHeader}>4. Notifications & Local Scheduling</Text>
+            <Text style={styles.sectionHeader}>4. Camera, Voice & AI Services</Text>
+            <Text style={styles.paragraph}>
+              Sign recognition runs entirely on your phone. Camera frames are turned into hand and face landmark numbers in memory and then discarded; no image or video from your camera is stored or sent anywhere.
+            </Text>
+            <Text style={styles.paragraph}>
+              Some features send text or audio to cloud services, and only while you use them:
+            </Text>
+            <View style={styles.bulletList}>
+              <Text style={styles.bulletItem}>• Live Bridge: the recognized sign words, your chosen tone and up to the last 3 conversation turns are sent to Google Gemini (or OpenRouter, if configured) to write a natural English sentence.</Text>
+              <Text style={styles.bulletItem}>• Live Bridge replies: a voice reply is recorded as a short .m4a clip and sent to Google Gemini for transcription; a typed reply is sent as text.</Text>
+              <Text style={styles.bulletItem}>• Speak: the sentence to be read aloud is sent to Google Translate text-to-speech, with Gemini text-to-speech as a fallback.</Text>
+              <Text style={styles.bulletItem}>• AI Chat and AI Gloss Tutor: your message and the current chat history are sent to Google Gemini (or OpenRouter).</Text>
+            </View>
+            <Text style={styles.paragraph}>
+              These providers process requests under their own privacy terms. Without a network connection, SignBridge uses its offline grammar engine and local sign videos instead, and nothing is sent.
+            </Text>
+
+            <Text style={styles.sectionHeader}>5. Notifications & Local Scheduling</Text>
             <Text style={styles.paragraph}>
               Local notifications are scheduled directly on your operating system to send daily study reminders. You can opt out or disable push notifications at any time via your device settings panel.
             </Text>
 
-            <Text style={styles.sectionHeader}>5. Changes to This Policy</Text>
+            <Text style={styles.sectionHeader}>6. Changes to This Policy</Text>
             <Text style={styles.paragraph}>
               We may update our Privacy Policy to support new application capabilities. Continued use of SignBridge implies agreement to the active privacy terms.
             </Text>

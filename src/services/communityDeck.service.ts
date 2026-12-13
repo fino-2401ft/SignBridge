@@ -8,6 +8,7 @@ import {
   getDocs,
   increment,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -257,28 +258,27 @@ export const communityDeckService = {
     });
   },
 
+  /**
+   * Likes or unlikes a deck atomically. The membership check and both writes run
+   * inside one transaction, so two learners liking at the same time can never leave
+   * `likesCount` out of step with `likedBy` (Firestore retries on contention).
+   */
   toggleLikeDeck: async (deckId: string, userId: string): Promise<boolean> => {
     const ref = doc(db, DECKS_COLLECTION, deckId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      throw new Error('Deck not found.');
-    }
-    const existing = normalizeDeckDoc(snap.id, snap.data() as Record<string, unknown>);
-    const alreadyLiked = existing.likedBy.includes(userId);
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('Deck not found.');
+      }
+      const existing = normalizeDeckDoc(snap.id, snap.data() as Record<string, unknown>);
+      const alreadyLiked = existing.likedBy.includes(userId);
 
-    if (alreadyLiked) {
-      await updateDoc(ref, {
-        likedBy: arrayRemove(userId),
-        likesCount: Math.max(0, existing.likesCount - 1),
+      tx.update(ref, {
+        likedBy: alreadyLiked ? arrayRemove(userId) : arrayUnion(userId),
+        likesCount: increment(alreadyLiked ? -1 : 1),
       });
-      return false;
-    }
-
-    await updateDoc(ref, {
-      likedBy: arrayUnion(userId),
-      likesCount: existing.likesCount + 1,
+      return !alreadyLiked;
     });
-    return true;
   },
 
   incrementPracticeCount: async (deckId: string): Promise<void> => {
