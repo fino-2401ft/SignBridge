@@ -66,3 +66,5 @@ flowchart TB
    - Keeps total 3-tier motion asset weight (`250 + 39 + 23` signs) at `~1.24 MB`, installs zero extra native C++ libraries (preserving Zero-Native-Breakage), and executes smoothly in an isolated `default-src 'none'` WebView.
 4. **Fast MP3 TTS Primary + Gemini TTS Fallback:**
    - Direct `gemini-2.5-flash-preview-tts` frequently timed out (>20s) on mobile networks. Prioritizing Fast MP3 (`~427 ms` verified) with `ttsCache` and keeping `gemini-2.5-flash-preview-tts` PCM→WAV as fallback delivers near-instant audio while remaining resilient offline (`40 ms` vibration + readable bubble).
+5. **Preserved v1 WLASL BiLSTM Baseline (`ai_model/`, `models/best_bilstm.pth`):**
+   - Legacy server-based 24-class BiLSTM assets remain preserved at repository root for transparent academic ablation against SignBridge v2's 250-class on-device pipeline; see [specs/001](../specs/001-core-auth-navigation-ai-chat/spec.md) through [specs/006](../specs/006-roleplay-creator-studio/spec.md) for active v2 module ownership.

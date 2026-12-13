@@ -22,8 +22,12 @@ Built and documented using **Spec-Driven Development (SDD)** via [GitHub Spec Ki
 | **Product Requirements (PRD)** | [docs/PRD.md](docs/PRD.md) | Personas, v1→v2 gap closure, feature scope, **Privacy, Safety & Offline Resilience**. |
 | **System Architecture** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mermaid pipeline, layered module map, Face-ablation & Fast TTS design trade-offs. |
 | **Prompts & LLM Eval** | [docs/PROMPTS.md](docs/PROMPTS.md) | SDD prompt workflow, production Gemini prompts, JSON guardrails & offline fallbacks. |
-| **Spec 001: Offline ISLR ML** | [specs/001-offline-islr-recognition/spec.md](specs/001-offline-islr-recognition/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `quickstart.md`, `checklists/requirements.md`. |
-| **Spec 002: Live Bridge & Avatar** | [specs/002-live-two-way-bridge-avatar/spec.md](specs/002-live-two-way-bridge-avatar/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/bridge-ai-audio.md`, `tasks.md`. |
+| **Spec 001: Auth, Navigation & AI Chat** | [specs/001-core-auth-navigation-ai-chat/spec.md](specs/001-core-auth-navigation-ai-chat/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `quickstart.md`, `tasks.md` (+ preserved v1 BiLSTM baseline `ai_model/`). |
+| **Spec 002: ASL Curriculum & Dictionary** | [specs/002-asl-curriculum-dictionary-flashcards/spec.md](specs/002-asl-curriculum-dictionary-flashcards/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `tasks.md` (Multimedia Lesson 1, 5-tier Dictionary, Flashcards). |
+| **Spec 003: Offline Edge ISLR ML** | [specs/003-offline-islr-recognition/spec.md](specs/003-offline-islr-recognition/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `quickstart.md`, `tasks.md`, `checklists/requirements.md`. |
+| **Spec 004: Live Two-Way Bridge** | [specs/004-live-two-way-bridge/spec.md](specs/004-live-two-way-bridge/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/bridge-ai-audio.md`, `tasks.md`. |
+| **Spec 005: Offline 2.5D Sign Avatar** | [specs/005-offline-sign-avatar-2-5d/spec.md](specs/005-offline-sign-avatar-2-5d/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/avatar-canvas-protocol.md`, `tasks.md`. |
+| **Spec 006: Roleplay & Creator Studio** | [specs/006-roleplay-creator-studio/spec.md](specs/006-roleplay-creator-studio/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `contracts/firestore-decks-tutor.md`, `tasks.md`. |
 | **Quantitative ML Benchmarks** | [docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md](docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) | 250-clip Top-1 (`86.4%` / `85.6%`), Python↔TS parity (`2.98e-8`), `0/100` False Positive report. |
 | **Comprehensive Upgrade Report** | [docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md) | Full engineering delta from baseline v1 to SignBridge v2. |
 | **Automated CI Workflow** | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Runs `npx tsc --noEmit`, `node scripts/test-live-bridge.cjs`, and `python -m unittest scripts/test_avatar_motion.py`. |
@@ -106,7 +110,8 @@ npx expo start --dev-client --lan --port 8081
 ## Collaborative SDD Backlog (Teammate PRs)
 
 To preserve clean multi-contributor workflow via Pull Requests:
-- **PR Backlog Reserved:** `specs/003-asl-pedagogy-gamification/`, `docs/product/01-product-discovery.md`, `docs/product/02-user-stories-acceptance.md`, and curriculum/grammar CI unit tests (`scripts/test-curriculum-grammar.cjs`).
+- **PR Backlog Reserved:** `specs/007-gamification-leaderboards-profile/` (XP Early Unlock, 3 Leaderboards, Achievements & Native `expo-image-picker` Avatar), `docs/product/01-product-discovery.md`, `docs/product/02-user-stories-acceptance.md`, and curriculum/grammar CI unit tests (`scripts/test-curriculum-grammar.cjs`).
+- **Preserved v1 ML Baseline:** Legacy WLASL 24-class PyTorch BiLSTM files (`ai_model/`, `data/`, `models/best_bilstm.pth`) remain at root for architectural comparison alongside [SignBridge v2 Upgrade Report](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md).
 
 ## License & Attribution
 
