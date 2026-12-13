@@ -1,6 +1,6 @@
 # Specification Quality Checklist: Offline On-Device ISLR Recognition
 
-**Purpose**: Validate completeness and codebase alignment for `001-offline-islr-recognition`  
+**Purpose**: Validate completeness and codebase alignment for `003-offline-islr-recognition`  
 **Verified**: 2026-12-13
 
 ## Content Quality

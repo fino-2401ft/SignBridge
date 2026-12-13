@@ -29,7 +29,7 @@ Replace slow cloud/PC-dependent `takePictureAsync` recognition (28 BiLSTM classe
 ### Documentation (this feature)
 
 ```text
-specs/001-offline-islr-recognition/
+specs/003-offline-islr-recognition/
 ├── spec.md
 ├── plan.md
 ├── data-model.md
@@ -46,12 +46,19 @@ android/app/src/main/
 ├── assets/
 │   ├── face_landmarker.task
 │   └── hand_landmarker.task
-└── java/.../ml/
-    └── HolisticLandmarkPlugin.kt
+└── java/com/anonymous/SignBridgeApp/ml/
+    ├── HolisticLandmarkPlugin.kt
+    └── HolisticLandmarkPluginPackage.kt
 
 assets/models/
 ├── islr_model.tflite            # hoyso48 1st-place MIT checkpoint (11,242,036 bytes)
 └── islr_labels_250.json         # 250 ASL gloss labels (index 0..249)
+
+scripts/
+├── compare_islr_checkpoint.py   # Phase 0 benchmark (Dense v25 vs hoyso48 vs chack3)
+├── evaluate_islr_phase5.py      # Phase 5 Python-TS parity & 0/100 FP acceptance audit
+├── patch-fast-tflite.cjs        # Ensures stable LiteRT build compatibility
+└── verify_islr_tflite.py        # TFLite clip evaluator
 
 src/
 ├── ml/
@@ -59,10 +66,13 @@ src/
 │   └── useOnDeviceIslr.ts       # Native VisionCamera plugin bridge & LiteRT model runner
 ├── hooks/
 │   └── useFreeSignDetector.ts   # Wrist-velocity start/end detector + hesheit->go remap
-├── components/camera/
-│   ├── CameraHudAlerts.tsx      # Missing hands / low luma visual alerts
-│   ├── LiveCameraHud.tsx        # Imperative ref-isolated telemetry wrapper (avoids 30Hz React churn)
-│   └── SkeletonOverlay.tsx      # Portrait COVER aspect-ratio hand skeleton overlay
+├── components/
+│   ├── camera/
+│   │   ├── CameraHudAlerts.tsx  # Missing hands / low luma visual alerts
+│   │   ├── LiveCameraHud.tsx    # Imperative ref-isolated telemetry wrapper (avoids 30Hz React churn)
+│   │   └── SkeletonOverlay.tsx  # Portrait COVER aspect-ratio hand skeleton overlay
+│   └── practice/
+│       └── FreeSignPractice.tsx # Free-signing 250-class ISLR mode embedded inside PracticeScreen
 └── screens/
     └── PracticeScreen.tsx       # 3-mode Practice (Units hands-free auto-detect | Roleplay | Free)
 ```
