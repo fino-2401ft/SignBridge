@@ -70,7 +70,9 @@ jobs:
            "client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0","android_client_info":{"package_name":"PLACEHOLDER"}},
            "api_key":[{"current_key":"ci-placeholder"}]}],"configuration_version":"1"}
           JSON
-            PKG=$(grep -oE 'applicationId +"[^"]+"' android/app/build.gradle | head -1 | sed -E 's/.*"([^"]+)"/\1/')
+            PKG=$(grep -oE "applicationId +['\"][^'\"]+['\"]" android/app/build.gradle | head -1 | sed -E "s/.*['\"]([^'\"]+)['\"]/\1/")
+            if [ -z "$PKG" ]; then echo "Could not read applicationId from android/app/build.gradle"; exit 1; fi
+            echo "Placeholder google-services.json for package $PKG"
             sed -i "s/PLACEHOLDER/${PKG}/" android/app/google-services.json
           fi
 
