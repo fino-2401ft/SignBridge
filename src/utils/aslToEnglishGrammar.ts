@@ -54,6 +54,7 @@ const PLACE_PREPOSITIONS: Record<string, string> = {
   bathroom: 'to the bathroom',
 };
 const CONSUMABLES = new Set(['water', 'coffee', 'milk', 'tea', 'juice', 'food', 'apple', 'bread']);
+const STATE_ADJECTIVES = new Set(['hungry', 'thirsty', 'tired', 'sick', 'happy', 'sad']);
 const DISPLAY_WORD: Record<string, string> = {
   thankyou: 'thank you',
   tv: 'TV',
@@ -362,7 +363,23 @@ export function glossToOfflineEnglish(
   } else if (content.length === 1 && content[0] === 'home') {
     mainClause = `${subject} ${futureAux}${hasFutureTime ? 'go home' : subject === 'I' ? 'am going home' : 'going home'}`;
   } else {
-    mainClause = `${subject} ${futureAux}want ${rest || content.map(formatToken).join(' ')}`;
+    const nonSubjectTokens = content.filter((w) => !(w in SUBJECT_MAP));
+    const leadAdj = nonSubjectTokens[0];
+    if (leadAdj && STATE_ADJECTIVES.has(leadAdj)) {
+      const beVerb = hasFutureTime
+        ? 'will be'
+        : subject === 'I'
+          ? 'am'
+          : subject === 'he' || subject === 'she'
+            ? 'is'
+            : 'are';
+      const remaining = nonSubjectTokens.slice(1);
+      mainClause = remaining.length
+        ? `${subject} ${beVerb} ${leadAdj} and ${futureAux}want ${formatObjectPhrase(remaining)}`
+        : `${subject} ${beVerb} ${leadAdj}`;
+    } else {
+      mainClause = `${subject} ${futureAux}want ${rest || content.map(formatToken).join(' ')}`;
+    }
   }
 
   const thanksSuffix = hasThankYou ? ', thank you' : '';
