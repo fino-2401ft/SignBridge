@@ -651,6 +651,8 @@ export default function ProfileScreen({ navigation }: any) {
                     setModalVisible(true);
                   }}
                   activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit profile and avatar"
                 >
                   <Ionicons name="create-outline" size={14} color="#0F172A" />
                   <Text style={styles.coverEditText}>Edit</Text>
@@ -688,6 +690,9 @@ export default function ProfileScreen({ navigation }: any) {
               style={styles.aiChatBtn}
               onPress={() => navigation.navigate('HelpSupport')}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Ask AI Assistant"
+              accessibilityHint="Opens conversational ASL and Deaf culture tutor"
             >
               <Ionicons name="chatbubble-ellipses-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
               <Text style={styles.aiChatBtnText}>Ask AI Assistant</Text>
@@ -1045,6 +1050,9 @@ export default function ProfileScreen({ navigation }: any) {
                     style={[styles.leaderboardTabPill, active && styles.leaderboardTabPillActive]}
                     onPress={() => setLeaderboardTab(tab.key)}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Show ${tab.label} leaderboard`}
                   >
                     <Ionicons
                       name={tab.icon}
@@ -1102,6 +1110,9 @@ export default function ProfileScreen({ navigation }: any) {
                       key={entry.uid}
                       onPress={() => handleOpenMemberProfile(entry)}
                       activeOpacity={0.78}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Rank ${rank} ${entry.displayName}, Level ${entryLevel}, ${metricValue}`}
+                      accessibilityHint="Opens learner achievement badges"
                       style={[
                         styles.leaderboardRow,
                         entry.isCurrentUser && styles.leaderboardRowSelf,
@@ -1167,6 +1178,12 @@ export default function ProfileScreen({ navigation }: any) {
                   style={styles.leaderboardToggleBtn}
                   onPress={() => setShowAllLeaderboard((prev) => !prev)}
                   activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showAllLeaderboard
+                      ? 'Show Top 5'
+                      : `View All ${leaderboardEntries.length} Learners`
+                  }
                 >
                   <Text style={styles.leaderboardToggleText}>
                     {showAllLeaderboard

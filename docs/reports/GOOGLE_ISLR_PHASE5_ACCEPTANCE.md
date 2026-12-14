@@ -90,7 +90,13 @@ Tested via `evaluatePrediction` (`minHandPresentRatio = 0.25`, `minMotionScore =
 | Curriculum Synchronization | Unit 1–5 100% ISLR-250 | 50 unique ISLR words seeded (`seed.cjs` v5), 14 reference videos PASS `winner.tflite`, 36 remaining queued | **PASS** |
 | 100% English UI | 0 user-facing Vietnamese strings | Audited full `src/`; cleaned final strings in `useAuth.ts`, `auth.service.ts`, `HelpSupportScreen.tsx` | **PASS** |
 | TypeScript Build Check | `npx tsc --noEmit` exit `0` | Exit `0` | **PASS** |
-| Android S23 Live Capture (FPS, `p95 <= 800 ms`, Airplane Mode) | Device logs on `R3CWB09CXYH` | APK installed & running offline AI; USB disconnected during final automated Phase 5 run | **PENDING LIVE LOG CAPTURE** |
+| Android S23 Live Capture (FPS, `p95 <= 800 ms`, Airplane Mode) | `>= 20 FPS`, `p95 <= 800 ms` on `R3CWB09CXYH` | Preview `p50 = 20.4 FPS` (`max 28.6 FPS`, `27 FPS` Airplane Mode HUD); LiteRT `p50 = 14.0 ms`, `p95 = 69.0 ms`, `max = 93.0 ms` (`n = 22`) | **PASS (S23 live log attached)** |
+
+### 3.1 Live Samsung Galaxy S23 Telemetry Summary (`2026-12-14`, Commit `5d5f983`)
+
+- **Device & Delegates:** `SM-S911N` (`arm64-v8a`, Android `16` / API `36`); `HandLandmarker` and `FaceLandmarker` both initialized on **GPU delegate** (`src=640x480 rot=270 upright=240x320`).
+- **Evidence Files:** [S23_ACCEPTANCE_LOG_20261214.txt](S23_ACCEPTANCE_LOG_20261214.txt) · [s23_airplane_mode_27fps.jpg](../assets/screenshots/s23_airplane_mode_27fps.jpg)
+- **Sample Offline Detections (`Airplane Mode`):** `hello (93.1%, 69 ms)`, `thankyou (52.2%, 17 ms)`, `yes (76.5%, 11 ms)`, `drink (53.8%, 16 ms)`, `water (83.3%, 14 ms)`, `hello (76.4%, 24 ms)`, `water (70.0%, 28 ms)`, plus active `REJECT=low_motion` / `REJECT=low_confidence` gating.
 
 ### Live Samsung S23 Telemetry Capture Commands (PowerShell 5.1)
 When `R3CWB09CXYH` (`SM-S911N`) is reconnected via USB and Metro is running (`npx expo start --dev-client --lan --port 8081`):

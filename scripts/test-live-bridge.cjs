@@ -164,6 +164,8 @@ test('offline ASL-to-English grammar builds complete sentences with tone and gra
     'No thanks, just some water, please.',
   );
   assert.equal(glossToOfflineEnglish(['hello', 'home']), 'Hello, I am going home.');
+  assert.equal(glossToOfflineEnglish(['hungry', 'food']), 'I am hungry and want food.');
+  assert.equal(glossToOfflineEnglish(['hungry']), 'I am hungry.');
 
   const offlineQuestion = await naturalizeAslGloss(['water'], { tone: 'question' });
   assert.equal(offlineQuestion.provider, 'offline_fallback');

@@ -8,7 +8,7 @@
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Hand_%26_Face-0097A7?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)
 
-**SignBridge** is an **Offline-First Edge AI mobile application** (React Native + Expo Dev Client + native Android Kotlin) that bridges communication between Deaf/hard-of-hearing ASL signers and hearing partners. It runs **250-class Isolated Sign Language Recognition** completely on-device in Airplane Mode (`20–26+ FPS` verified on Samsung Galaxy S23) alongside a **Live Two-Way Bridge**, a **3-tier Stylized 2.5D Offline Sign Avatar**, **Hands-Free AI Camera Practice**, **4-stage ASL Pedagogy**, **Interactive Roleplay**, **Creator Studio**, **XP Unit Unlocks**, and **3 Community Leaderboards**.
+**SignBridge** is an **Offline-First Edge AI mobile application** (React Native + Expo Dev Client + native Android Kotlin) that bridges communication between Deaf/hard-of-hearing ASL signers and hearing partners. It runs **250-class Isolated Sign Language Recognition** completely on-device in Airplane Mode (`p50 = 20.4 FPS`, peak `28.6 FPS` / `27 FPS` Airplane Mode HUD verified on Samsung Galaxy S23 `SM-S911N`) alongside a **Live Two-Way Bridge**, a **3-tier Stylized 2.5D Offline Sign Avatar**, **Hands-Free AI Camera Practice**, **4-stage ASL Pedagogy**, **Interactive Roleplay**, **Creator Studio**, **XP Unit Unlocks**, and **3 Community Leaderboards**.
 
 ---
 
@@ -31,7 +31,7 @@ Built and documented using **Spec-Driven Development (SDD)** via [GitHub Spec Ki
 | **Spec 007: Gamification, Leaderboards & Profile** | [specs/007-gamification-leaderboards-profile/spec.md](specs/007-gamification-leaderboards-profile/spec.md) | `spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `checklists/requirements.md` (`100 XP` Early Unlock, 6 Achievements, 3 Leaderboards, `expo-image-picker` avatar). |
 | **Quantitative ML Benchmarks** | [docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md](docs/reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) | 250-clip Top-1 (`86.4%` / `85.6%`), Python↔TS parity (`2.98e-8`), `0/100` False Positive report. |
 | **Comprehensive Technical Report** | [docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md) | Full engineering report covering architecture, ML benchmarks, and product upgrades. |
-| **Automated CI Workflow** | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Runs `npx tsc --noEmit`, `node scripts/test-live-bridge.cjs`, and `python -m unittest scripts/test_avatar_motion.py`. |
+| **Automated CI Workflow** | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Runs `tsc`, Live Bridge (`8/8`), Curriculum (`7/7`), ISLR SHA-256, Native Check (`6/6`), **Android Debug APK Build**, Avatar Py (`2/2`), and Markdown Audit. |
 | **License & Model Attribution** | [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | MIT License + upstream notices for `hoyso48` (MIT), MediaPipe (Apache 2.0), Google Kaggle ISLR. |
 
 ---
@@ -69,7 +69,8 @@ flowchart LR
 | **Python ↔ TypeScript (`islrContract.ts`) Parity** | **`2.98 × 10⁻⁸`** | `10/10` Top-1 agreement, `0` integer resampling delta |
 | **Offline Sign Avatar Catalog (`avatarMotionCatalog.ts`)** | **`250 + 39 + 23`** | `~1.24 MB` total JSON; `23` trimmed `36`-keyframe Studio Demo clips |
 | **Bundled Offline ASL Video & Thumbnail Library** | **`62 .mp4` + `62 .jpg`** | Prioritized before Cloudinary CDN URLs |
-| **Automated CI Suite** | **All Passing** | `tsc --noEmit` (`0`), `test-live-bridge.cjs` (`8/8`), `test_avatar_motion.py` (`2/2`) |
+| **Samsung S23 Live Preview & Latency (`SM-S911N`)** | **`20.4 FPS` p50 · `14.0 ms` LiteRT p50** | Peak `28.6 FPS` (`27 FPS` Airplane Mode HUD); `p95 = 69.0 ms` ([S23 Log](docs/reports/S23_ACCEPTANCE_LOG_20261214.txt) · [QA](docs/TESTING_AND_QA.md)) |
+| **Automated CI Suite** | **All Passing** | `tsc` (`0`), Live Bridge (`8/8`), Curriculum (`7/7`), ISLR SHA-256, Android APK Build, Avatar Py (`2/2`), Markdown Audit |
 
 ---
 
@@ -84,14 +85,19 @@ git clone https://github.com/fino-2401ft/SignBridge.git
 cd SignBridge
 npm install
 Copy-Item .env.example .env
-# Add your Google AI Studio Gemini Free Tier key (EXPO_PUBLIC_GEMINI_API_KEY) to .env
+# Fill in all 7 EXPO_PUBLIC_FIREBASE_* values (Firebase Web App config)
+# and your Google AI Studio Gemini Free Tier key (EXPO_PUBLIC_GEMINI_API_KEY) in .env
 ```
 
 ### 3. Run Verification Gate (Mirrors `.github/workflows/ci.yml`)
 ```powershell
 npx tsc --noEmit
 node scripts/test-live-bridge.cjs
+node scripts/test-curriculum-grammar.cjs
+node scripts/test-islr-contract.cjs
+node scripts/verify-native-sources.cjs
 python -m unittest scripts/test_avatar_motion.py
+python scripts/verify_markdown_links.py
 ```
 
 ### 4. Build & Launch Android Dev Client (Samsung S23 / Physical Device)
@@ -110,15 +116,15 @@ npx expo start --dev-client --lan --port 8081
 
 ## Collaborative SDD Backlog (Teammate PRs)
 
-To preserve clean multi-contributor workflow via Pull Requests, five independent workstreams remain open for contributor PRs:
+All 5 planned collaborative SDD & engineering workstreams have been completed via Pull Requests and remediation commits:
 
-1. **Product Analysis & Spec Index (`docs/1-product-discovery/` → `docs/5-feature-specification/`):** Product discovery & personas, requirements analysis, user stories & acceptance matrix, WCAG 2.1 AA accessibility audit, and master feature specification index linking `specs/001`–`007`.
-2. **Spec 007 — Gamification, XP Unlock, Leaderboards & Native Profile Media *(Completed — see [Spec 007](specs/007-gamification-leaderboards-profile/spec.md))*:** Full GitHub Spec Kit package (`spec.md`, `plan.md`, `data-model.md`, `tasks.md`, `checklists/requirements.md`) covering `100 XP` Early Unit Unlock, 3 Leaderboards, 6 dynamic Achievements, and `expo-image-picker` avatar uploads.
-3. **Expanded Automated Unit Tests & CI (`scripts/` + `.github/workflows/ci.yml`):** Add `scripts/test-curriculum-grammar.cjs`, `scripts/test-islr-contract.cjs`, and `scripts/verify_markdown_links.py` to CI.
-4. **LLM Eval & Device QA Protocol (`docs/reports/LLM_EVAL_BENCHMARK.md`, `docs/TESTING_AND_QA.md`):** Structured prompt evaluation suite across Gemini/offline fallbacks and physical Android QA checklist.
-5. **TalkBack / WCAG AA Accessibility Props (`src/screens/`):** Add `accessibilityLabel`, `accessibilityHint`, and `accessibilityRole` to interactive controls across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx`.
+1. **Product Discovery, User Stories & WCAG Audit *(PR #19)*:** Delivered in [`docs/product/`](docs/product/01-product-discovery.md) (accessibility audit + proto-persona assumptions).
+2. **Spec 007 — Gamification, Leaderboards & Profile Avatar *(PR #20)*:** Delivered in [Spec 007](specs/007-gamification-leaderboards-profile/spec.md).
+3. **Expanded Automated Unit Tests & Android CI *(PR #21 & PR #24)*:** Delivered `scripts/test-curriculum-grammar.cjs`, `scripts/test-islr-contract.cjs`, `scripts/verify-native-sources.cjs`, `scripts/verify_markdown_links.py`, and cloud `Android Debug APK Build` in `.github/workflows/ci.yml`.
+4. **LLM Eval & Device QA Evidence *(PR #22 & S23 Telemetry)*:** Delivered [`docs/reports/LLM_EVAL_BENCHMARK.md`](docs/reports/LLM_EVAL_BENCHMARK.md) (`14/14` offline + live `L1–L6`) and [`docs/TESTING_AND_QA.md`](docs/TESTING_AND_QA.md) (`Q1–Q14` verified on `SM-S911N` + [S23 Log](docs/reports/S23_ACCEPTANCE_LOG_20261214.txt)).
+5. **TalkBack / WCAG AA Accessibility Labels:** Added `accessibilityRole` and `accessibilityLabel` controls across `HomeScreen.tsx`, `DictionaryScreen.tsx`, and `ProfileScreen.tsx`.
 
-- **Preserved Baseline Model:** Legacy WLASL 24-class PyTorch BiLSTM files (`ai_model/`, `data/`, `models/best_bilstm.pth`) remain at root for benchmark comparison alongside [SignBridge Technical Report](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md).
+- **Preserved Baseline Model:** Legacy WLASL PyTorch BiLSTM checkpoint (`models/best_bilstm.pth`, 24 exported classes) and `data/processed/SignDetect_50/classes.txt` (28 dataset labels) remain at root under `ai_model/` for benchmark comparison alongside [SignBridge Technical Report](docs/reports/SIGNBRIDGE_V2_UPGRADE_REPORT.md).
 
 ## License & Attribution
 

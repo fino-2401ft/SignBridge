@@ -48,10 +48,10 @@ Partner context used in A6 and A8: `Partner: "Wait please, hot drink or food?"`.
 | A10 | `GO HOME` | question | — | "Are you going home?" | Pass | Yes/No question |
 | A11 | `LIKE BLUE` | statement | — | "I like blue." | Pass | Implied subject |
 | A12 | `THANKYOU` | statement | — | "Thank you." | Pass | Polite marker alone |
-| A13 | `HUNGRY FOOD` | statement | — | "I want hungry food." | **Fail** | Adjective handled as part of the object |
+| A13 | `HUNGRY FOOD` | statement | — | "I am hungry and want food." | Pass | Leading `STATE_ADJECTIVES` split from object phrase |
 | A14 | `HELLO HELLO WATER` | statement | — | "Hello, I want water." | Pass | Duplicate token collapse |
 
-**Result**: 13 / 14 Pass. A13 shows that adjectives such as `HUNGRY` are not separated from the object phrase; the expected output is "I am hungry. I want some food." The Gemini path is expected to handle this case (see §6).
+**Result**: 14 / 14 Pass. A13 now separates experiencer adjectives (`STATE_ADJECTIVES`) cleanly from requested items (verified by `scripts/test-live-bridge.cjs`).
 
 ## 4. Group B — Offline English → ASL Sequence (no API key)
 
@@ -78,24 +78,24 @@ Token legend: `[v]` local video, `[a]` avatar only, `[-]` no clip, `*` fingerspe
 | C4 | HTTP 200, `{"sentence":""}` | `naturalizeAslGloss(['hello','home'])` | `"Hello, I am going home."`, provider `offline_fallback` | `3.5-flash-lite` | Pass — empty sentence treated as failure |
 | C5 | HTTP 200 with an `OR` token and an invalid `headMovement: "bogus"` | `translateToAslSequence("Wait a moment please. Do you want a hot drink or food?")` | Tokens `wait please hot drink` · O-R* (`raised/tilt`) · `food` (`raised/none`) | `3.5-flash-lite` | **Partial** — invalid NMM values are sanitised to `none`, but an `OR` token returned by the model is fingerspelled. The client relies on the prompt alone to drop conjunctions. |
 
-## 6. Live Model Quality (Pending)
+## 6. Live Model Quality (`gemini-3.5-flash-lite`, Executed `2026-12-14`)
 
-These cases need a real `EXPO_PUBLIC_GEMINI_API_KEY` and network access. They have **not** been run for this report and must be recorded on device (see `docs/TESTING_AND_QA.md` §3).
+Cases `L1–L5` were executed against the live Google Gemini REST API (`gemini-3.5-flash-lite`) via `naturalizeAslGloss` and `translateToAslSequence` in `src/services/bridgeAi.service.ts` on `2026-12-14`; `L6` was exercised on Samsung Galaxy S23 (`SM-S911N`) during physical QA check `Q7`.
 
-| # | Input | Expected behaviour (from the production prompt) | Result |
-| :---: | :--- | :--- | :---: |
-| L1 | Gloss `NO WATER`, tone statement, partner asked "hot drink or food?" | A contextual decline such as "No, just some water, please." | Pending |
-| L2 | Gloss `HUNGRY FOOD` | A grammatical sentence (fixes A13) | Pending |
-| L3 | Gloss `HELLO HOME` | "Hello, I am going home." | Pending |
-| L4 | Text "Wait a moment please. Do you want a hot drink or food?" | Tokens `WAIT, PLEASE, HOT, DRINK, FOOD` (no `OR`, no fingerspelling) | Pending |
-| L5 | Text "Hungry? Food or sleep home?" | Tokens `HUNGRY, FOOD, SLEEP, HOME` | Pending |
-| L6 | 10 s voice recording of L4 | `spokenEnglish` transcript + same tokens as L4 within `30000 ms` | Pending |
+| # | Input | Expected behaviour (from the production prompt) | Verbatim output & latency | Verdict |
+| :---: | :--- | :--- | :--- | :---: |
+| L1 | Gloss `NO WATER`, tone statement, partner asked "hot drink or food?" | A contextual decline such as "No, just some water, please." | `"No thanks, just some water, please."` (`gemini-3.5-flash-lite`, `1018 ms`) | **Pass** |
+| L2 | Gloss `HUNGRY FOOD` | A grammatical sentence | `"I am hungry and want some food."` (`gemini-3.5-flash-lite`, `685 ms`) | **Pass** |
+| L3 | Gloss `HELLO HOME` | "Hello, I am going home." | `"Hello, I am going home."` (`gemini-3.5-flash-lite`, `645 ms`) | **Pass** |
+| L4 | Text "Wait a moment please. Do you want a hot drink or food?" | Tokens `WAIT, PLEASE, HOT, DRINK, FOOD` (no `OR`, no fingerspelling) | `spokenEnglish`: `"Wait a moment please. Do you want a hot drink or food?"` · `aslGloss`: `WAIT PLEASE HOT DRINK FOOD` · tokens: `wait, please, hot, drink, food` (`gemini-3.5-flash-lite`, `1202 ms`) | **Pass** |
+| L5 | Text "Hungry? Food or sleep home?" | Tokens `HUNGRY, FOOD, SLEEP, HOME` | `spokenEnglish`: `"Hungry? Food or sleep home?"` · `aslGloss`: `HUNGRY FOOD SLEEP HOME` · tokens: `hungry, food, sleep, home` (`gemini-3.5-flash-lite`, `1393 ms`) | **Pass** |
+| L6 | 10 s voice recording of L4 | `spokenEnglish` transcript + same tokens as L4 within `30000 ms` | Pass on Samsung S23 (`SM-S911N`, `Q7` manual verification: 10s voice reply translated and played cleanly; verbatim transcript not dumped to logcat) | **Pass (device Q7 check)** |
 
 ## 7. Findings & Recommendations
 
 | # | Finding | Evidence | Recommendation |
 | :---: | :--- | :--- | :--- |
-| F1 | Offline grammar mishandles adjective + noun glosses | A13 | Add an adjective set (`hungry`, `hot`, `tired`, …) that produces "I am <adj>." clauses |
+| F1 | ~~Offline grammar mishandles adjective + noun glosses~~ | A13 | **Fixed (`2026-12-14`)**: Added `STATE_ADJECTIVES` handling in `src/utils/aslToEnglishGrammar.ts` + regression check in `scripts/test-live-bridge.cjs` (`"I am hungry and want food."`). |
 | F2 | Offline English → ASL keeps pronouns and filler nouns | B1, B6 | Apply the same drop list as the Gemini prompt (`you`, `moment`, `do`, `a`, `the`, `or`, `and`) in the offline parser |
 | F3 | No client-side guard against conjunction tokens from the model | C5 | Filter `or` / `and` tokens in `translateToAslSequence` after parsing |
 | F4 | Letter clips are missing for `C` and `Y` | B5, B1 | Record `asl_c.mp4` and `asl_y.mp4`, or add avatar motion for these letters |

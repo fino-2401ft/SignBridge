@@ -145,6 +145,8 @@ export const DictionaryScreen = () => {
               style={styles.backBtn}
               onPress={() => navigation.goBack()}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
             >
               <Ionicons name="arrow-back" size={20} color="#0F172A" />
             </TouchableOpacity>
@@ -178,9 +180,14 @@ export const DictionaryScreen = () => {
             returnKeyType="search"
             onFocus={() => setIsSearchFocused(true)}
             onBlur={() => setIsSearchFocused(false)}
+            accessibilityLabel="Search ASL signs or phrases"
           />
           {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')}>
+            <TouchableOpacity
+              onPress={() => setQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search query"
+            >
               <Ionicons name="close-circle" size={18} color="#64748B" />
             </TouchableOpacity>
           )}
@@ -193,6 +200,8 @@ export const DictionaryScreen = () => {
               style={styles.phraseCard}
               onPress={() => setSentenceModalVisible(true)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Play ASL Sentence Sequence"
             >
               <View style={styles.phraseCardLeft}>
                 <View style={styles.phraseIconCircle}>
@@ -224,6 +233,9 @@ export const DictionaryScreen = () => {
             <TouchableOpacity
               style={[styles.categoryChip, active && styles.categoryChipActive]}
               onPress={() => setSelectedCategory(item === 'All' ? undefined : item)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Filter dictionary by ${item}`}
             >
               <Ionicons
                 name={CATEGORY_ICONS[item] ?? 'bookmark-outline'}
@@ -270,6 +282,8 @@ export const DictionaryScreen = () => {
           style={[styles.card, { width: cardWidth }]}
           onPress={() => openModal(item)}
           activeOpacity={0.82}
+          accessibilityRole="button"
+          accessibilityLabel={`Open sign ${item.title}${badgeLabel ? `, ${badgeLabel}` : ''}`}
         >
           <View style={[styles.thumbWrap, { height: cardWidth * 0.625 }]}>
             {thumbSource ? (
