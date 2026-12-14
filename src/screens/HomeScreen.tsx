@@ -203,6 +203,9 @@ export default function HomeScreen({ navigation }: any) {
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => navigation.navigate('Learn')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue Learning"
+                  accessibilityHint="Opens the ASL learning path units"
                 >
                   <LinearGradient
                     colors={['#2DC7FF', '#00A3E0']}
@@ -224,6 +227,9 @@ export default function HomeScreen({ navigation }: any) {
               activeOpacity={0.86}
               onPress={() => navigation.navigate('Dictionary')}
               style={styles.dictCardWrap}
+              accessibilityRole="button"
+              accessibilityLabel="ASL Dictionary: Search any sign or phrase"
+              accessibilityHint="Opens the visual ASL dictionary with videos and avatars"
             >
               <LinearGradient
                 colors={['#FFFFFF', '#F0F9FF']}
@@ -292,6 +298,8 @@ export default function HomeScreen({ navigation }: any) {
                     style={styles.actionCard}
                     activeOpacity={0.82}
                     onPress={() => navigation.navigate(action.screen)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${action.label}: ${action.subtitle}`}
                   >
                     <View style={styles.actionBlur}>
                       <View style={[styles.actionIconCircle, { backgroundColor: action.bg }]}>
@@ -312,7 +320,11 @@ export default function HomeScreen({ navigation }: any) {
           <Animatable.View animation="fadeInUp" delay={360} style={{ width: '100%', maxWidth: 600, alignSelf: 'center' }}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Daily Signs</Text>
-              <TouchableOpacity onPress={() => navigation.navigate('Dictionary')}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Dictionary')}
+                accessibilityRole="button"
+                accessibilityLabel="See all daily signs in ASL Dictionary"
+              >
                 <Text style={styles.seeAll}>Browse All</Text>
               </TouchableOpacity>
             </View>
@@ -438,6 +450,9 @@ export default function HomeScreen({ navigation }: any) {
                 style={styles.roleplayCtaBtn}
                 activeOpacity={0.86}
                 onPress={() => navigation.navigate('RoleplayHub')}
+                accessibilityRole="button"
+                accessibilityLabel="Start Roleplay"
+                accessibilityHint="Opens interactive real-world ASL dialogue scenarios"
               >
                 <Text style={styles.roleplayCtaText}>Start Roleplay</Text>
                 <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
@@ -451,6 +466,8 @@ export default function HomeScreen({ navigation }: any) {
               style={styles.studioPromoCard}
               activeOpacity={0.86}
               onPress={() => navigation.navigate('CreatorStudio')}
+              accessibilityRole="button"
+              accessibilityLabel="Creator Studio: Build custom ASL flashcards or save community decks"
             >
               <Image
                 source={ILLUSTRATIONS.studioHub}
