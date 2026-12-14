@@ -55,7 +55,7 @@
 
 ---
 
-## 5. Success Metrics (Offline Benchmark Suite; Device Telemetry Pending)
+## 5. Success Metrics (Offline Benchmark & Samsung S23 Acceptance)
 
 | Metric | Target | Result | Status | Source |
 | :--- | :---: | :---: | :---: | :--- |
@@ -63,6 +63,6 @@
 | 250-Clip Macro-F1 | `>= 0.85` | `0.824` (Variable-T) / `0.818` (Android Sparse T=30) | Below target | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
 | Anti-False-Positive Rate | `<= 5.0%` | **`0 / 100` (`0.0%`)** on synthetic negatives at gates `0.65 / 0.15` | Pass (benchmark gates only) | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
 | Python ↔ TypeScript Softmax Parity | `< 1e-4` | **`2.98 × 10⁻⁸`** (`10/10` Top-1 match) | Pass | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
-| Live Camera Preview Frame Rate | `>= 20 FPS` | Not yet logged; camera configured for `640x480 @ 30 FPS` | Pending S23 telemetry | [Phase 5 Acceptance](reports/GOOGLE_ISLR_PHASE5_ACCEPTANCE.md) |
-| On-device inference `p95` & Airplane Mode session | `p95 <= 800 ms` | Not yet logged | Pending S23 telemetry | [Testing & QA](TESTING_AND_QA.md) |
-| Automated CI Checks | All Pass | `tsc --noEmit` (`0`), Live Bridge (`8/8`), Avatar Py (`2/2`) | [ci.yml](../.github/workflows/ci.yml) |
+| Live Camera Preview Frame Rate | `>= 20 FPS` | **`p50 = 20.4 FPS`**, peak **`28.6 FPS`** (`27 FPS` Airplane Mode HUD; `640x480`, GPU delegate) | Pass (S23 live log) | [S23 Acceptance Log](reports/S23_ACCEPTANCE_LOG_20261214.txt) |
+| On-device inference `p95` & Airplane Mode session | `p95 <= 800 ms` | LiteRT **`p50 = 14.0 ms`**, **`p95 = 69.0 ms`**, `max = 93.0 ms` (`n = 22`) | Pass (S23 live log) | [S23 Acceptance Log](reports/S23_ACCEPTANCE_LOG_20261214.txt) · [Testing & QA](TESTING_AND_QA.md) |
+| Automated CI Checks | All Pass | `tsc --noEmit` (`0`), Live Bridge (`8/8`), Curriculum (`7/7`), ISLR SHA-256, Android APK Build, Avatar Py (`2/2`) | Pass | [ci.yml](../.github/workflows/ci.yml) |

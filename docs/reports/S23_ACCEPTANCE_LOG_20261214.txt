@@ -1,0 +1,50 @@
+# SignBridge — Samsung Galaxy S23 Live Acceptance Log (Airplane Mode)
+# Device: SM-S911N (arm64-v8a, Android 16 / API 36, serial R3CWB09CXYH)
+# Build / Commit: 5d5f983 (main)
+# Captured: 2026-12-14 07:03 - 07:07 +07:00
+# Summary FPS (n=53 60-frame logcat windows): min=13.5 p50=20.4 max=28.6 (HUD=27 FPS in Airplane Mode screenshot)
+# Summary TFLite Inference (n=22 [ISLR] evaluations): min=11.0ms p50=14.0ms p95=69.0ms max=93.0ms
+
+=== MediaPipe Delegate Initialization & Sample Frame Timing ===
+12-14 07:03:22.130 I/HolisticLandmarkPlugin(25233): HandLandmarker initialized with GPU delegate
+12-14 07:03:24.078 I/HolisticLandmarkPlugin(25233): FaceLandmarker initialized with GPU delegate
+12-14 07:03:30.879 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=112,7
+12-14 07:03:33.055 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=41,6
+12-14 07:03:35.188 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=50,9
+12-14 07:03:37.492 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=45,8
+12-14 07:03:39.672 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=33,3
+12-14 07:03:41.896 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=36,7
+12-14 07:03:44.245 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=38,7
+12-14 07:03:46.340 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=50,8
+12-14 07:03:48.619 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=42,2
+12-14 07:03:50.992 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=47,5
+12-14 07:03:53.365 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=41,0
+12-14 07:03:55.675 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=60,0
+12-14 07:03:57.776 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=34,0
+12-14 07:04:00.331 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=48,0
+12-14 07:04:02.899 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=50,3
+12-14 07:04:05.371 D/HolisticLandmarkPlugin(25233): src=640x480 rot=270 upright=240x320 mirrored=false gpu(hand=true,face=true) ms=49,3
+
+=== All 22 Offline LiteRT [ISLR] Evaluations ===
+12-14 07:03:36.292 I/ReactNativeJS(25233): [ISLR] inference=69ms frames=15 handRatio=0.93 motion=0.0419 PASS=hello(93.1%)
+12-14 07:03:43.770 I/ReactNativeJS(25233): [ISLR] inference=12ms frames=54 handRatio=0.96 motion=0.1022 REJECT=low_confidence(best=please:44.3%)
+12-14 07:03:52.854 I/ReactNativeJS(25233): [ISLR] inference=17ms frames=43 handRatio=0.98 motion=0.0909 PASS=thankyou(52.2%)
+12-14 07:04:01.425 I/ReactNativeJS(25233): [ISLR] inference=11ms frames=40 handRatio=0.95 motion=0.0717 PASS=yes(76.5%)
+12-14 07:04:06.403 I/ReactNativeJS(25233): [ISLR] inference=14ms frames=19 handRatio=1.00 motion=0.0295 REJECT=low_confidence(best=read:21.9%)
+12-14 07:04:09.702 I/ReactNativeJS(25233): [ISLR] inference=13ms frames=38 handRatio=0.89 motion=0.0376 REJECT=low_confidence(best=no:16.1%)
+12-14 07:04:11.710 I/ReactNativeJS(25233): [ISLR] inference=11ms frames=12 handRatio=1.00 motion=0.0147 REJECT=low_confidence(best=look:34.0%)
+12-14 07:04:14.443 I/ReactNativeJS(25233): [ISLR] inference=15ms frames=24 handRatio=1.00 motion=0.0288 REJECT=low_confidence(best=no:43.8%)
+12-14 07:04:20.052 I/ReactNativeJS(25233): [ISLR] inference=13ms frames=18 handRatio=1.00 motion=0.0418 REJECT=low_confidence(best=close:21.2%)
+12-14 07:04:22.177 I/ReactNativeJS(25233): [ISLR] inference=12ms frames=12 handRatio=1.00 motion=0.0031 REJECT=low_motion(best=drink:46.1%)
+12-14 07:04:25.025 I/ReactNativeJS(25233): [ISLR] inference=13ms frames=25 handRatio=1.00 motion=0.0843 REJECT=low_confidence(best=close:19.5%)
+12-14 07:04:27.097 I/ReactNativeJS(25233): [ISLR] inference=14ms frames=12 handRatio=1.00 motion=0.0094 REJECT=low_motion(best=on:12.1%)
+12-14 07:04:29.189 I/ReactNativeJS(25233): [ISLR] inference=14ms frames=11 handRatio=1.00 motion=0.0040 REJECT=low_motion(best=close:22.8%)
+12-14 07:04:31.957 I/ReactNativeJS(25233): [ISLR] inference=16ms frames=14 handRatio=0.93 motion=0.1036 PASS=drink(53.8%)
+12-14 07:04:42.803 I/ReactNativeJS(25233): [ISLR] inference=14ms frames=39 handRatio=1.00 motion=0.0649 PASS=water(83.3%)
+12-14 07:05:49.425 I/ReactNativeJS(25233): [ISLR] inference=93ms frames=20 handRatio=1.00 motion=0.0351 REJECT=low_confidence(best=fireman:16.3%)
+12-14 07:05:53.598 I/ReactNativeJS(25233): [ISLR] inference=24ms frames=45 handRatio=1.00 motion=0.1174 REJECT=low_confidence(best=please:25.8%)
+12-14 07:05:59.782 I/ReactNativeJS(25233): [ISLR] inference=25ms frames=45 handRatio=1.00 motion=0.0535 REJECT=low_confidence(best=yes:35.7%)
+12-14 07:06:08.184 I/ReactNativeJS(25233): [ISLR] inference=24ms frames=19 handRatio=1.00 motion=0.0446 PASS=hello(76.4%)
+12-14 07:06:14.356 I/ReactNativeJS(25233): [ISLR] inference=13ms frames=45 handRatio=1.00 motion=0.0878 REJECT=low_confidence(best=room:12.0%)
+12-14 07:06:16.851 I/ReactNativeJS(25233): [ISLR] inference=24ms frames=22 handRatio=1.00 motion=0.0169 REJECT=low_confidence(best=water:16.7%)
+12-14 07:06:20.397 I/ReactNativeJS(25233): [ISLR] inference=28ms frames=40 handRatio=1.00 motion=0.0200 PASS=water(70.0%)
